@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { NavLink, useParams } from 'react-router'
 import { api } from '../api.js'
+import { Button } from '../components/Button.jsx'
 import BookingSummary from '../components/BookingSummary.jsx'
 import Field from '../components/Field.jsx'
 import Status from '../components/Status.jsx'
@@ -48,7 +49,9 @@ function Movies() {
         { name: 'genre', label: 'Genre', maxLength: 50, required: true },
         { name: 'durationMinutes', label: 'Length in minutes', type: 'number', min: 1, max: 600, required: true, parse: Number },
         { name: 'trailerUrl', label: 'Trailer link (optional)', type: 'url', pattern: 'https://.*', maxLength: 500, hint: 'A YouTube link starting with https://', parse: optional },
-        { name: 'posterUrl', label: 'Picture link (optional)', type: 'url', pattern: 'https://.*', maxLength: 500, hint: 'Left empty, a still from the trailer is used', parse: optional },
+        { name: 'posterUrl', label: 'Poster link (optional)', type: 'url', pattern: 'https://.*', maxLength: 500, hint: 'Left empty, the TMDB poster is used', parse: optional },
+        { name: 'releaseDate', label: 'In the cinema from (optional)', type: 'date', hint: 'Shown under “Coming soon” until there are showtimes', parse: optional },
+        { name: 'tmdbId', label: 'TMDB number (optional)', type: 'number', min: 1, step: 1, hint: 'Only if the wrong poster was found: the number in the film’s address on themoviedb.org', parse: (v) => (v ? Number(v) : null) },
       ]}
     />
   )
@@ -120,7 +123,7 @@ function Editor({ path, noun, describe, fields }) {
   return (
     <div className="editor">
       <div>
-        <button type="button" className="primary" onClick={(e) => open({}, e.currentTarget)}>{`Add ${noun}`}</button>
+        <Button className="primary" onClick={(e) => open({}, e.currentTarget)}>{`Add ${noun}`}</Button>
         {remove.error && <p className="notice error" role="alert">{remove.error}</p>}
         <Status of={list} />
         {list.data?.length === 0 && <p>{`No ${noun}s yet.`}</p>}
@@ -130,9 +133,9 @@ function Editor({ path, noun, describe, fields }) {
             return (
               <li key={record.id}>
                 <div><strong>{title}</strong><p className="quiet">{details}</p></div>
-                <button type="button" aria-label={`Edit ${title}, ${details}`} onClick={(e) => open(record, e.currentTarget)}>Edit</button>
-                <button type="button" aria-label={`Delete ${title}, ${details}`} disabled={remove.busy}
-                  onClick={() => window.confirm(`Delete ${title} (${details})?`) && remove.run(record)}>Delete</button>
+                <Button aria-label={`Edit ${title}, ${details}`} onClick={(e) => open(record, e.currentTarget)}>Edit</Button>
+                <Button aria-label={`Delete ${title}, ${details}`} disabled={remove.busy}
+                  onClick={() => window.confirm(`Delete ${title} (${details})?`) && remove.run(record)}>Delete</Button>
               </li>
             )
           })}
@@ -149,8 +152,8 @@ function Editor({ path, noun, describe, fields }) {
           ))}
           {save.error && <p className="notice error" role="alert">{save.error}</p>}
           <div className="actions">
-            <button type="submit" className="primary" disabled={save.busy}>{`Save ${noun}`}</button>
-            <button type="button" onClick={close}>Cancel</button>
+            <Button type="submit" className="primary" disabled={save.busy}>{`Save ${noun}`}</Button>
+            <Button onClick={close}>Cancel</Button>
           </div>
         </form>
       )}
@@ -180,8 +183,8 @@ function Requests() {
             </div>
             {r.status === 'PENDING' ? (
               <>
-                <button type="button" disabled={decide.busy} aria-label={`Approve request from ${r.email}`} onClick={() => decide.run(r.id, 'approve')}>Approve</button>
-                <button type="button" disabled={decide.busy} aria-label={`Reject request from ${r.email}`} onClick={() => decide.run(r.id, 'reject')}>Reject</button>
+                <Button disabled={decide.busy} aria-label={`Approve request from ${r.email}`} onClick={() => decide.run(r.id, 'approve')}>Approve</Button>
+                <Button disabled={decide.busy} aria-label={`Reject request from ${r.email}`} onClick={() => decide.run(r.id, 'reject')}>Reject</Button>
               </>
             ) : <p>{r.status === 'APPROVED' ? 'Approved' : 'Rejected'}</p>}
           </li>
@@ -203,7 +206,7 @@ function Tickets() {
     <div className="check-ticket">
       <form onSubmit={(event) => { event.preventDefault(); verify.run(event.target) }}>
         <Field label="Ticket code" name="token" maxLength={200} autoComplete="off" hint="Paste the text from the scanned QR code" required />
-        <button type="submit" className="primary" disabled={verify.busy}>Check ticket</button>
+        <Button type="submit" className="primary" disabled={verify.busy}>Check ticket</Button>
       </form>
       {verify.error && <p className="notice error" role="alert">{verify.error}</p>}
       {accepted && (

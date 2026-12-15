@@ -1,5 +1,9 @@
 package com.cinema.catalog;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Objects;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -26,17 +30,37 @@ class Movie {
 
 	private String trailerUrl;
 
+	private LocalDate releaseDate;
+
+	private Long tmdbId;
+
+	/** When TMDB was last asked for pictures, or null if it should be asked again. */
+	private Instant artworkCheckedAt;
+
 	Long getId() {
 		return id;
 	}
 
+	String getTitle() {
+		return title;
+	}
+
+	Long getTmdbId() {
+		return tmdbId;
+	}
+
 	void update(MovieRequest request) {
+		if (!request.title().equals(title) || !Objects.equals(request.tmdbId(), tmdbId)) {
+			artworkCheckedAt = null;
+		}
 		title = request.title();
 		description = request.description();
 		genre = request.genre();
 		durationMinutes = request.durationMinutes();
 		posterUrl = request.posterUrl();
 		trailerUrl = request.trailerUrl();
+		releaseDate = request.releaseDate();
+		tmdbId = request.tmdbId();
 	}
 
 }

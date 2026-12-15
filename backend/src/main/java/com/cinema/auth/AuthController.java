@@ -46,12 +46,12 @@ class AuthController {
 	private final UserRepository users;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtEncoder jwtEncoder;
-	private final LoginRateLimiter rateLimiter;
+	private final AuthRateLimiter rateLimiter;
 	private final ApplicationEventPublisher events;
 	private final String dummyHash;
 
 	AuthController(UserRepository users, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
-			LoginRateLimiter rateLimiter, ApplicationEventPublisher events) {
+			AuthRateLimiter rateLimiter, ApplicationEventPublisher events) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtEncoder = jwtEncoder;
@@ -62,7 +62,8 @@ class AuthController {
 
 	@PostMapping("/register")
 	@ResponseStatus(HttpStatus.CREATED)
-	TokenResponse register(@Valid @RequestBody RegisterRequest request) {
+	TokenResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
+		limitRate("register", http);
 		// BCrypt's limit is 72 bytes, and @Size counts characters
 		if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long");
@@ -80,9 +81,7 @@ class AuthController {
 
 	@PostMapping("/login")
 	TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-		if (!rateLimiter.tryAcquire(http.getRemoteAddr())) {
-			throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many login attempts, try again in a minute");
-		}
+		limitRate("login", http);
 		var user = users.findByEmail(normalize(request.email())).orElse(null);
 		// Always compare a hash, so response time doesn't reveal which emails exist
 		String hash = user == null ? dummyHash : user.getPasswordHash();
@@ -90,6 +89,12 @@ class AuthController {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password");
 		}
 		return issueToken(user);
+	}
+
+	private void limitRate(String action, HttpServletRequest http) {
+		if (!rateLimiter.tryAcquire(action, http.getRemoteAddr())) {
+			throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts, try again in a minute");
+		}
 	}
 
 	private TokenResponse issueToken(User user) {

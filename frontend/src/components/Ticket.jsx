@@ -20,7 +20,7 @@ export default function Ticket({ booking }) {
   return (
     <section className="ticket" aria-label={`Ticket for ${booking.movieTitle}`}>
       <div className="ticket-text">
-        <h2 className="film-title">{booking.movieTitle}</h2>
+        <h2 className="display">{booking.movieTitle}</h2>
         <dl>
           <div><dt>Day</dt><dd>{formatDay(booking.startsAt)}</dd></div>
           <div><dt>Time</dt><dd>{formatTime(booking.startsAt)}</dd></div>

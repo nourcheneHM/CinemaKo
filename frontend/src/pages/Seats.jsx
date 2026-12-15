@@ -1,12 +1,17 @@
 import { lazy, Suspense, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { api } from '../api.js'
+import { Backdrop } from '../components/Artwork.jsx'
+import { Showing } from '../components/BookingSummary.jsx'
+import { Button, ButtonLink } from '../components/Button.jsx'
 import Countdown from '../components/Countdown.jsx'
+import SeatIcon from '../components/SeatIcon.jsx'
 import SeatMap from '../components/SeatMap.jsx'
-import Status from '../components/Status.jsx'
-import { formatDay, formatTime, price } from '../format.js'
+import Status, { Skeleton } from '../components/Status.jsx'
+import Stepper from '../components/Stepper.jsx'
+import { price } from '../format.js'
 import { useAction, useFetch, useSecondsLeft, useUser } from '../hooks.js'
-import { MAX_SEATS, seatLabel, toggleSeat, TYPE_NAMES } from '../seats.js'
+import { isWeakDevice, MAX_SEATS, seatLabel, toggleSeat, TYPE_NAMES } from '../seats.js'
 
 // three.js is large, so it only loads when someone opens the 3D view
 const Hall3D = lazy(() => import('../components/Hall3D.jsx'))
@@ -25,6 +30,8 @@ export default function Seats() {
   const [selectedIds, setSelectedIds] = useState(state?.seatIds ?? []) // kept through the login page
   const [in3D, setIn3D] = useState(false)
   const [viewSeatId, setViewSeatId] = useState(null)
+  const [tooSlow, setTooSlow] = useState(false)
+  const [force3D, setForce3D] = useState(false)
   const [limitReached, setLimitReached] = useState(false)
   const stage = useRef(null)
 
@@ -51,7 +58,7 @@ export default function Seats() {
 
   const showtime = showtimes.data?.find((s) => s.id === Number(showtimeId))
   if (!movie.data) return <div className="page"><Status of={movie} /></div>
-  if (!seatMap.data) return <div className="page"><Status of={seatMap} loading="Loading the hall…" /></div>
+  if (!seatMap.data) return <div className="page"><Status of={seatMap} loading="Loading the hall…"><Skeleton className="skeleton-hall" /></Status></div>
   if (showtimes.data && !showtime) {
     return (
       <div className="page">
@@ -75,9 +82,19 @@ export default function Seats() {
     if (next.length <= MAX_SEATS) setSelectedIds(next)
   }
 
+  function open3D(seatId) {
+    setViewSeatId(seatId)
+    if (force3D || !isWeakDevice()) setIn3D(true)
+    else setTooSlow(true)
+  }
+
+  function leave3D() {
+    setIn3D(false)
+    setTooSlow(true)
+  }
+
   function viewFrom(seat) {
-    setViewSeatId(seat.id)
-    setIn3D(true)
+    open3D(seat.id)
     stage.current.scrollIntoView({ block: 'nearest' }) // on a phone the list is below the hall
   }
 
@@ -86,35 +103,54 @@ export default function Seats() {
     selectedIds: chosen.map((seat) => seat.id), locked: Boolean(hold) || holdSeats.busy,
   }
 
+  // Shown in the panel and, on phones, in a bar that stays at the bottom
+  const action = hold
+    ? <ButtonLink className="primary" to={`/checkout/${hold.id}`}>Continue to payment</ButtonLink>
+    : (
+      <Button className="primary" disabled={!chosen.length || holdSeats.busy} onClick={() => holdSeats.run(chosen.map((seat) => seat.id))}>
+        {user ? 'Hold seats for 10 minutes' : 'Log in to hold seats'}
+      </Button>
+    )
+
   return (
-    <div className="picker">
+    <div className="booking">
       <title>{`Choose seats for ${movie.data.title} | CinemaKo`}</title>
-      <header className="picker-head">
-        <div>
-          <h1 className="film-title"><Link to={`/movies/${movieId}`}>{movie.data.title}</Link></h1>
-          {showtime && <p>{formatDay(showtime.startsAt)} at {formatTime(showtime.startsAt)}, {showtime.hallName}</p>}
-        </div>
+      <Backdrop movie={movie.data} className="is-blurred booking-backdrop" />
+      <Stepper current={1} links={[`/movies/${movieId}`]} />
+      <header className="booking-head">
+        <h1>Choose your seats</h1>
         <div className="switch" role="group" aria-label="Seat view">
-          <button type="button" aria-pressed={!in3D} onClick={() => setIn3D(false)}>2D map</button>
-          <button type="button" aria-pressed={in3D} onClick={() => { setIn3D(true); setViewSeatId(null) }}>3D hall</button>
+          <Button aria-pressed={!in3D} onClick={() => setIn3D(false)}>2D map</Button>
+          <Button aria-pressed={in3D} onClick={() => open3D(null)}>3D hall</Button>
         </div>
       </header>
 
-      <div className="picker-stage" ref={stage}>
+      <div className="booking-main" ref={stage}>
         {in3D ? (
           <>
-            <Suspense fallback={<p className="hall-3d quiet" role="status">Building the hall…</p>}>
-              <Hall3D {...mapProps} viewSeat={viewSeat} />
+            <Suspense fallback={<div className="hall-3d skeleton" role="status">Building the hall…</div>}>
+              <Hall3D {...mapProps} viewSeat={viewSeat} onTooSlow={force3D ? undefined : leave3D} />
             </Suspense>
             {viewSeat && (
-              <button type="button" className="leave-seat" onClick={() => setViewSeatId(null)}>Back to the whole hall</button>
+              <Button className="leave-seat" onClick={() => setViewSeatId(null)}>Back to the whole hall</Button>
             )}
           </>
-        ) : <SeatMap {...mapProps} />}
+        ) : (
+          <>
+            {tooSlow && (
+              <div className="notice" role="status">
+                <p>The 3D hall runs slowly on this device, so here is the 2D map.</p>
+                <Button onClick={() => { setForce3D(true); setTooSlow(false); setIn3D(true) }}>Open 3D anyway</Button>
+              </div>
+            )}
+            <SeatMap {...mapProps} />
+          </>
+        )}
         <Legend />
       </div>
 
-      <aside className="picker-panel" aria-label="Your seats">
+      <aside className="panel" aria-label="Your seats">
+        <Showing movie={movie.data} title={movie.data.title} startsAt={showtime?.startsAt} hallName={showtime?.hallName} />
         {seatMap.error && <p className="notice error" role="alert">The seat map may be out of date. {seatMap.error.message}</p>}
         {hold ? (
           <>
@@ -122,8 +158,8 @@ export default function Seats() {
             <Countdown seconds={secondsLeft} />
             <SeatList seats={heldSeats} onView={viewFrom} />
             <p className="total"><span>Total</span> <strong>{price(hold.total)}</strong></p>
-            <Link className="button primary" to={`/checkout/${hold.id}`}>Continue to payment</Link>
-            <button type="button" disabled={release.busy} onClick={() => release.run(heldSeats.map((seat) => seat.id))}>Change seats</button>
+            {action}
+            <Button disabled={release.busy} onClick={() => release.run(heldSeats.map((seat) => seat.id))}>Change seats</Button>
             {release.error && <p className="notice error" role="alert">{release.error}</p>}
           </>
         ) : (
@@ -136,14 +172,16 @@ export default function Seats() {
               {lost.length > 0 && <p className="notice">{lost.map(seatLabel).join(', ')} {lost.length === 1 ? 'was' : 'were'} just taken by someone else.</p>}
               {limitReached && <p className="notice">You can choose up to {MAX_SEATS} seats.</p>}
             </div>
-            <button type="button" className="primary" disabled={!chosen.length || holdSeats.busy} onClick={() => holdSeats.run(chosen.map((seat) => seat.id))}>
-              {user ? 'Hold seats for 10 minutes' : 'Log in to hold seats'}
-            </button>
+            {action}
             {chosen.length > 0 && <p className="quiet">You’ll see the total before you pay.</p>}
             {holdSeats.error && <p className="notice error" role="alert">{holdSeats.error}</p>}
           </>
         )}
       </aside>
+      <div className="phone-bar">
+        <p><strong>{(hold ? mineLabels : chosen.map(seatLabel)).join(', ') || 'No seats yet'}</strong></p>
+        {action}
+      </div>
     </div>
   )
 }
@@ -156,7 +194,7 @@ function SeatList({ seats, onView }) {
           <strong>{seatLabel(seat)}</strong>
           <span>{TYPE_NAMES[seat.type]}</span>
           <span>{price(seat.price)}</span>
-          <button type="button" className="link" onClick={() => onView(seat)}>View from your seat<span className="sr-only"> {seatLabel(seat)}</span></button>
+          <Button className="link" onClick={() => onView(seat)}>View from your seat<span className="sr-only"> {seatLabel(seat)}</span></Button>
         </li>
       ))}
     </ul>
@@ -165,11 +203,11 @@ function SeatList({ seats, onView }) {
 
 function Legend() {
   return (
-    <ul className="legend" aria-label="Seat colours">
-      {Object.entries(TYPE_NAMES).map(([type, name]) => <li key={type}><span className={`swatch ${type}`} />{name}</li>)}
-      <li><span className="swatch is-selected" />Yours</li>
-      <li><span className="swatch is-HELD">–</span>Held</li>
-      <li><span className="swatch is-BOOKED">×</span>Booked</li>
+    <ul className="legend" aria-label="What the seats mean">
+      {Object.entries(TYPE_NAMES).map(([type, name]) => <li key={type}><SeatIcon type={type} state="FREE" />{name}</li>)}
+      <li><SeatIcon type="STANDARD" state="selected" />Yours</li>
+      <li><SeatIcon type="STANDARD" state="HELD" />Held</li>
+      <li><SeatIcon type="STANDARD" state="BOOKED" />Booked</li>
     </ul>
   )
 }

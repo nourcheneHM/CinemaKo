@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { formatCountdown, formatDuration, price, stillUrl, toLocalInput, youtubeId } from './format.js'
-import { seatState, toggleSeat } from './seats.js'
+import { curve, facing, seatState, toggleSeat } from './seats.js'
 
 test('prices are shown in dinars with three decimals', () => {
   assert.match(price(13.5), /^13,500\s(DT|TND)$/)
@@ -32,6 +32,14 @@ test('couple seats are selected and removed as a pair', () => {
   assert.deepEqual(toggleSeat([1], left), [1, 2, 3])
   assert.deepEqual(toggleSeat([1, 2, 3], right), [1])
   assert.deepEqual(toggleSeat([1], single), [])
+})
+
+test('rows bend towards the screen evenly and seats turn to the middle', () => {
+  assert.equal(curve(0), 0)
+  assert.equal(curve(-4), curve(4))
+  assert.ok(curve(5) > curve(4))
+  assert.equal(facing(-4), -facing(4))
+  assert.ok(facing(4) > 0)
 })
 
 test('my own held seat is mine, someone else’s can’t look selected', () => {

@@ -1,28 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
-import Still from './Still.jsx'
 import { price } from '../format.js'
-import { seatLabel, seatState, TYPE_NAMES } from '../seats.js'
+import { curve, facing, seatLabel, seatState, TYPE_NAMES } from '../seats.js'
+import { Backdrop } from './Artwork.jsx'
+import { Button } from './Button.jsx'
+import SeatIcon from './SeatIcon.jsx'
 
 const SEAT_SPACING = 0.6 // metres between neighbouring seats in the database
+const ROW_PITCH = 1.28 // in seat widths
+const SCREEN_SPACE = 0.23 // height kept for the screen, as a share of the map's width
+const MAX_ZOOM = 3
+const MIN_SEAT = 32 // pixels, for fingers
 const STATE_NAMES = { FREE: 'free', selected: 'selected', mine: 'held for you', HELD: 'held by someone else', BOOKED: 'booked' }
-const STATE_MARKS = { HELD: '–', BOOKED: '×' }
 
-/** The whole map is one tab stop; arrow keys move between seats. */
+const seatsWide = (n) => `calc(var(--seat) * ${n.toFixed(3)})`
+
+/** The whole map is one tab stop; arrow keys move between seats. Zooming enlarges the seats and the box scrolls. */
 export default function SeatMap({ seats, selectedIds, mineLabels, locked, onToggle, movie }) {
   const map = useRef(null)
-  const scroller = useRef(null)
   const [focusedId, setFocusedId] = useState(() => (seats.find((seat) => seat.status === 'FREE') ?? seats[0])?.id)
 
   const minX = Math.min(...seats.map((seat) => seat.x))
   const maxX = Math.max(...seats.map((seat) => seat.x))
   const columns = (maxX - minX) / SEAT_SPACING + 1
+  const bend = curve(maxX)
   const rows = [...Map.groupBy(seats, (seat) => seat.rowLabel)]
-
-  // On a phone the map is wider than the screen, so start in the middle
-  useEffect(() => {
-    const box = scroller.current
-    box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2
-  }, [])
+  const down = columns * SCREEN_SPACE + rows.length * ROW_PITCH + bend / SEAT_SPACING + 0.5
+  const { box, zoom, zoomBy, drag } = useZoom(columns + 3)
 
   function onKeyDown(event) {
     const next = neighbour(rows, seats.find((seat) => seat.id === focusedId), event.key)
@@ -33,39 +36,146 @@ export default function SeatMap({ seats, selectedIds, mineLabels, locked, onTogg
   }
 
   return (
-    <div className="seat-scroller" ref={scroller}>
-      <div className="seat-map" ref={map} style={{ '--columns': columns }} onKeyDown={onKeyDown}
-        role="group" aria-label="Seat map. Use the arrow keys to move between seats.">
-        <Still movie={movie} className="map-screen" />
-        {rows.map(([rowLabel, rowSeats]) => (
-          <div className="seat-row" role="group" aria-label={`Row ${rowLabel}`} key={rowLabel}>
-            <span className="row-label" aria-hidden="true">{rowLabel}</span>
-            {rowSeats.map((seat) => {
-              const state = seatState(seat, selectedIds, mineLabels)
-              const taken = state === 'HELD' || state === 'BOOKED'
-              return (
-                <button
-                  key={seat.id}
-                  type="button"
-                  data-seat={seat.id}
-                  className={`seat ${seat.type} is-${state} ${seat.pairId ? (seat.number % 2 ? 'pair-left' : 'pair-right') : ''}`}
-                  style={{ '--column': (seat.x - minX) / SEAT_SPACING }}
-                  tabIndex={seat.id === focusedId ? 0 : -1}
-                  aria-pressed={state === 'selected' || state === 'mine'}
-                  aria-disabled={taken || locked}
-                  aria-label={`${seatLabel(seat)}, ${TYPE_NAMES[seat.type]}${seat.pairId ? ', sold as a pair' : ''}, ${price(seat.price)}, ${STATE_NAMES[state]}`}
-                  onFocus={() => setFocusedId(seat.id)}
-                  onClick={() => !taken && !locked && onToggle(seat)}
-                >
-                  <span aria-hidden="true">{STATE_MARKS[state] ?? seat.number}</span>
-                </button>
-              )
-            })}
+    <div className="seat-stage">
+      <div className="seat-scroller" ref={box} style={{ '--across': columns + 3, '--down': down }} {...drag}>
+        <div className="seat-map" ref={map} onKeyDown={onKeyDown}
+          style={{ '--zoom': zoom, height: seatsWide(down) }}
+          role="group" aria-label="Seat map. Use the arrow keys to move between seats.">
+          <div className="map-screen"><Backdrop movie={movie} /></div>
+          <div className="seat-rows" style={{ top: seatsWide(columns * SCREEN_SPACE) }}>
+            {rows.map(([rowLabel, rowSeats], row) => (
+              <div role="group" aria-label={`Row ${rowLabel}`} key={rowLabel}>
+                {labelPlaces(rowSeats).map((x) => (
+                  <span key={x} className="row-label" aria-hidden="true"
+                    style={{ left: seatsWide((x - minX) / SEAT_SPACING), top: seatsWide(row * ROW_PITCH + (bend - curve(x)) / SEAT_SPACING) }}>{rowLabel}</span>
+                ))}
+                {rowSeats.map((seat) => {
+                  const state = seatState(seat, selectedIds, mineLabels)
+                  const taken = state === 'HELD' || state === 'BOOKED'
+                  return (
+                    <button
+                      key={seat.id}
+                      type="button"
+                      data-seat={seat.id}
+                      className={`seat is-${state}`}
+                      style={{
+                        left: seatsWide((seat.x - minX) / SEAT_SPACING),
+                        top: seatsWide(row * ROW_PITCH + (bend - curve(seat.x)) / SEAT_SPACING),
+                        rotate: `${-facing(seat.x).toFixed(3)}rad`,
+                      }}
+                      tabIndex={seat.id === focusedId ? 0 : -1}
+                      aria-pressed={state === 'selected' || state === 'mine'}
+                      aria-disabled={taken || locked}
+                      aria-label={`${seatLabel(seat)}, ${TYPE_NAMES[seat.type]}${seat.pairId ? ', sold as a pair' : ''}, ${price(seat.price)}, ${STATE_NAMES[state]}`}
+                      onFocus={() => setFocusedId(seat.id)}
+                      onClick={() => !taken && !locked && onToggle(seat)}
+                    >
+                      <SeatIcon type={seat.type} state={state} label={seat.number}
+                        side={seat.pairId ? (seat.number % 2 ? 'left' : 'right') : undefined} />
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
+      </div>
+      <div className="zoom-buttons" role="group" aria-label="Zoom">
+        <Button className="round" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => zoomBy(1.35)}>+</Button>
+        <Button className="round" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomBy(1 / 1.35)}>−</Button>
       </div>
     </div>
   )
+}
+
+/**
+ * Zoom 1 fits the map in its box. Panning is the box's own scrolling, so touch and the keyboard work by themselves;
+ * this adds dragging with the mouse, pinching, and ctrl + wheel (also what a trackpad pinch sends).
+ */
+function useZoom(seatsAcross) {
+  const box = useRef(null)
+  const [zoom, setZoom] = useState(1)
+  const latest = useRef(1)
+  const dragging = useRef(null)
+
+  function zoomBy(factor, clientX, clientY) {
+    const element = box.current
+    const before = latest.current
+    const next = Math.min(MAX_ZOOM, Math.max(1, before * factor))
+    if (next === before) return
+    const rect = element.getBoundingClientRect()
+    const x = (clientX ?? rect.left + rect.width / 2) - rect.left
+    const y = (clientY ?? rect.top + rect.height / 2) - rect.top
+    const left = ((element.scrollLeft + x) / before) * next - x
+    const top = ((element.scrollTop + y) / before) * next - y
+    latest.current = next
+    setZoom(next)
+    // After the new size is drawn, so the point under the fingers stays there
+    requestAnimationFrame(() => element.scrollTo(left, top))
+  }
+
+  useEffect(() => {
+    const element = box.current
+    // On a phone the seats would be too small to tap, so start closer, in the middle
+    const start = Math.max(1, MIN_SEAT / (element.clientWidth / seatsAcross))
+    if (start > 1) {
+      latest.current = start
+      // oxlint-disable-next-line react/set-state-in-effect -- the box has to be measured first
+      setZoom(start)
+      requestAnimationFrame(() => element.scrollTo((element.scrollWidth - element.clientWidth) / 2, 0))
+    }
+
+    let distance = 0
+    function onWheel(event) {
+      if (!event.ctrlKey) return
+      event.preventDefault()
+      zoomBy(Math.exp(-event.deltaY / 200), event.clientX, event.clientY)
+    }
+    function onTouch(event) {
+      if (event.touches.length !== 2) return
+      event.preventDefault()
+      const [a, b] = event.touches
+      const now = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+      if (event.type === 'touchmove') zoomBy(now / distance, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2)
+      distance = now
+    }
+    // React's own listeners are passive and can't stop the page from zooming
+    const options = { passive: false }
+    element.addEventListener('wheel', onWheel, options)
+    element.addEventListener('touchstart', onTouch, options)
+    element.addEventListener('touchmove', onTouch, options)
+    return () => {
+      element.removeEventListener('wheel', onWheel)
+      element.removeEventListener('touchstart', onTouch)
+      element.removeEventListener('touchmove', onTouch)
+    }
+  }, [seatsAcross])
+
+  const drag = {
+    onPointerDown: (event) => {
+      dragging.current = event.pointerType === 'mouse' && event.button === 0 ? { x: event.clientX, y: event.clientY, moved: false } : null
+    },
+    onPointerMove: (event) => {
+      if (!dragging.current || !event.buttons) return
+      const { x, y, moved } = dragging.current
+      if (!moved && Math.hypot(event.clientX - x, event.clientY - y) < 5) return
+      box.current.scrollBy(x - event.clientX, y - event.clientY)
+      dragging.current = { x: event.clientX, y: event.clientY, moved: true }
+    },
+    // The end of a drag must not choose the seat under the pointer
+    onClickCapture: (event) => {
+      if (dragging.current?.moved) event.stopPropagation()
+      dragging.current = null
+    },
+  }
+  return { box, zoom, zoomBy, drag }
+}
+
+/** The row's letter goes at both ends and in every aisle: on a bent row, one at the edge points at the wrong seats. */
+function labelPlaces(rowSeats) {
+  const xs = rowSeats.map((seat) => seat.x)
+  const aisles = xs.slice(1).flatMap((x, i) => (x - xs[i] > SEAT_SPACING * 1.5 ? [(x + xs[i]) / 2] : []))
+  return [xs[0] - SEAT_SPACING, ...aisles, xs.at(-1) + SEAT_SPACING]
 }
 
 function neighbour(rows, seat, key) {

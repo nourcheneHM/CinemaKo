@@ -1,7 +1,15 @@
 import { Link, Navigate, useLocation } from 'react-router'
 import { api, setToken } from '../api.js'
+import { Poster } from '../components/Artwork.jsx'
+import { Button } from '../components/Button.jsx'
 import Field from '../components/Field.jsx'
-import { useAction, useUser } from '../hooks.js'
+import { useAction, useFetch, useUser } from '../hooks.js'
+
+/** Decoration behind the form. */
+function PosterWall() {
+  const movies = useFetch('/movies')
+  return <div className="poster-wall" aria-hidden="true">{Array.from({ length: movies.data?.length ? 36 : 0 }, (_, i) => <Poster key={i} movie={movies.data[i % movies.data.length]} />)}</div>
+}
 
 export default function Login({ isNew = false }) {
   const { state } = useLocation()
@@ -15,7 +23,9 @@ export default function Login({ isNew = false }) {
   if (user) return <Navigate to={state?.from ?? '/'} replace state={{ seatIds: state?.seatIds }} />
 
   return (
-    <div className="page narrow">
+    <div className="login">
+      <PosterWall />
+      <div className="panel">
       <title>{`${isNew ? 'Create account' : 'Log in'} | CinemaKo`}</title>
       <h1>{isNew ? 'Create your account' : 'Log in'}</h1>
       {state?.expired && <p className="notice" role="status">Your login has ended. Log in again to continue.</p>}
@@ -24,13 +34,14 @@ export default function Login({ isNew = false }) {
         <Field label="Password" name="password" type="password" autoComplete={isNew ? 'new-password' : 'current-password'}
           minLength={isNew ? 8 : undefined} maxLength={72} hint={isNew && 'At least 8 characters'} required />
         {submit.error && <p className="notice error" role="alert">{submit.error}</p>}
-        <button type="submit" className="primary" disabled={submit.busy}>{isNew ? 'Create account' : 'Log in'}</button>
+        <Button type="submit" className="primary" disabled={submit.busy}>{isNew ? 'Create account' : 'Log in'}</Button>
       </form>
       <p>
         {isNew
           ? <>Already have an account? <Link to="/login" state={state}>Log in</Link></>
           : <>New here? <Link to="/register" state={state}>Create an account</Link></>}
       </p>
+      </div>
     </div>
   )
 }

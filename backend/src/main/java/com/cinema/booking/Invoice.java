@@ -23,11 +23,11 @@ import org.openpdf.text.pdf.PdfWriter;
 // shortcut: the built-in PDF fonts only have Latin letters; embed a font before adding films with Arabic titles
 final class Invoice {
 
-	private static final Color PETROL = new Color(0x052a31);
-	private static final Color LINE = new Color(0xc5d6d4);
-	private static final Font TITLE = new Font(Font.HELVETICA, 24, Font.BOLD, PETROL);
-	private static final Font TEXT = new Font(Font.HELVETICA, 11, Font.NORMAL, PETROL);
-	private static final Font BOLD = new Font(Font.HELVETICA, 11, Font.BOLD, PETROL);
+	private static final Color INK = new Color(0x1c0f0f);
+	private static final Color LINE = new Color(0xe0d2c4);
+	private static final Font TITLE = new Font(Font.HELVETICA, 24, Font.BOLD, INK);
+	private static final Font TEXT = new Font(Font.HELVETICA, 11, Font.NORMAL, INK);
+	private static final Font BOLD = new Font(Font.HELVETICA, 11, Font.BOLD, INK);
 
 	private Invoice() {
 	}

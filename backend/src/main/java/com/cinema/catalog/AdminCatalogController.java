@@ -40,7 +40,7 @@ class AdminCatalogController {
 
 	@GetMapping("/movies")
 	List<MovieDto> listMovies() {
-		return movies.findAllByOrderByTitle();
+		return movies.findAllDtos();
 	}
 
 	@PostMapping("/movies")

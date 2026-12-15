@@ -39,6 +39,8 @@ class AuthTests {
 
 	private static final String PASSWORD = "correct-horse";
 
+	private int registrations;
+
 	@Autowired MockMvc mvc;
 	@Autowired UserRepository users;
 	@Autowired PasswordEncoder passwordEncoder;
@@ -99,6 +101,17 @@ class AuthTests {
 	}
 
 	@Test
+	void registrationIsRateLimitedPerIpAndSeparatelyFromLogin() throws Exception {
+		boolean limited = false;
+		for (int i = 0; i < 21 && !limited; i++) {
+			limited = register("flood" + i + "@test.local", "long-enough", "10.0.0.4").andReturn().getResponse().getStatus() == 429;
+		}
+		assertThat(limited).isTrue();
+		register("someone@test.local", PASSWORD, "10.0.0.5").andExpect(status().isCreated());
+		login("nobody@test.local", PASSWORD, "10.0.0.4").andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void adminRoutesNeedAdminRole() throws Exception {
 		mvc.perform(get("/api/admin/movies")).andExpect(status().isUnauthorized());
 
@@ -138,8 +151,16 @@ class AuthTests {
 		mvc.perform(preflight("http://evil.example")).andExpect(status().isForbidden());
 	}
 
+	/** A new IP each time, so the other tests never reach the limit. */
 	private ResultActions register(String email, String password) throws Exception {
-		return mvc.perform(credentials(post("/api/auth/register"), email, password));
+		return register(email, password, "10.1.0." + ++registrations);
+	}
+
+	private ResultActions register(String email, String password, String ip) throws Exception {
+		return mvc.perform(credentials(post("/api/auth/register"), email, password).with(request -> {
+			request.setRemoteAddr(ip);
+			return request;
+		}));
 	}
 
 	private ResultActions login(String email, String password, String ip) throws Exception {

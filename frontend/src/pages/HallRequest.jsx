@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api.js'
+import { Button } from '../components/Button.jsx'
 import Field from '../components/Field.jsx'
 import Status from '../components/Status.jsx'
 import { toLocalInput } from '../format.js'
@@ -28,15 +29,21 @@ export default function HallRequest() {
       <div className="page narrow">
         <h1 role="status">Request sent</h1>
         <p>Our team will check whether the hall is free and contact you at the email on your account.</p>
-        <button type="button" onClick={() => setSent(false)}>Request another date</button>
+        <Button onClick={() => setSent(false)}>Request another date</Button>
       </div>
     )
   }
   return (
-    <div className="page narrow">
+    <div className="page split">
       <title>Private hire | CinemaKo</title>
-      <h1>Hire a hall</h1>
-      <p>For birthdays, premieres or talks. Tell us when, and how many people are coming.</p>
+      <div className="split-intro">
+        <h1 className="display">The whole hall, just for you</h1>
+        <p>For birthdays, premieres or talks. Tell us when, and how many people are coming. We check the hall and answer by email.</p>
+        <dl className="hall-facts">
+          {halls.data?.map((hall) => <div key={hall.id}><dt>{hall.name}</dt><dd><strong className="display">{hall.capacity}</strong> seats</dd></div>)}
+        </dl>
+      </div>
+      <div className="panel">
       <Status of={halls} />
       {halls.data && (
         <form onSubmit={(event) => { event.preventDefault(); submit.run(new FormData(event.target)) }}>
@@ -47,9 +54,10 @@ export default function HallRequest() {
           <Field label="Number of guests" name="guestCount" type="number" min={1} max={1000} required />
           <Field label="What are you planning? (optional)" name="message" type="textarea" maxLength={2000} />
           {submit.error && <p className="notice error" role="alert">{submit.error}</p>}
-          <button type="submit" className="primary" disabled={submit.busy}>Send request</button>
+          <Button type="submit" className="primary" disabled={submit.busy}>Send request</Button>
         </form>
       )}
+      </div>
     </div>
   )
 }

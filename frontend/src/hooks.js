@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useReducer, useState, useSyncExternalStore } from 'react'
 import { api, getToken, subscribe } from './api.js'
 
 /** Loads a path, again every pollMs if given. A null path loads nothing. Old data stays visible while reloading. */
@@ -28,6 +28,27 @@ export function useFetch(path, pollMs) {
 
   const current = state.path === path ? state : {}
   return { data: current.data, error: current.error, reload }
+}
+
+/** Every film with its upcoming showtimes: nowShowing (the one that plays next first) and comingSoon. */
+export function useProgramme() {
+  const movies = useFetch('/movies')
+  const showtimes = useFetch('/showtimes')
+  const data = useMemo(() => {
+    if (!movies.data || !showtimes.data) return undefined
+    const films = movies.data.map((movie) => ({ ...movie, showtimes: showtimes.data.filter((s) => s.movieId === movie.id) }))
+    return {
+      nowShowing: films.filter((film) => film.showtimes.length)
+        .sort((a, b) => a.showtimes[0].startsAt.localeCompare(b.showtimes[0].startsAt)),
+      comingSoon: films.filter((film) => !film.showtimes.length)
+        .sort((a, b) => (a.releaseDate ?? '9').localeCompare(b.releaseDate ?? '9')),
+    }
+  }, [movies.data, showtimes.data])
+  function reload() {
+    movies.reload()
+    showtimes.reload()
+  }
+  return { data, error: movies.error ?? showtimes.error, reload }
 }
 
 /** The logged-in user, or null. The role here only decides what to show; the server checks every request. */

@@ -186,6 +186,13 @@ class CatalogTests {
 	}
 
 	@Test
+	void everyoneCanReadTheWholeProgramme() throws Exception {
+		createShowtime(hall, NOON).andExpect(status().isCreated());
+		mvc.perform(get("/api/showtimes")).andExpect(status().isOk())
+			.andExpect(jsonPath("$[*].movieId").value(hasItem((int) movie)));
+	}
+
+	@Test
 	void everyoneCanListHallsWithCapacity() throws Exception {
 		mvc.perform(get("/api/halls")).andExpect(status().isOk())
 			.andExpect(jsonPath("$[?(@.name == 'Grand Hall')].capacity").value(140))

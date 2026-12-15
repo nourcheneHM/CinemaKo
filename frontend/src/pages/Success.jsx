@@ -1,6 +1,8 @@
+import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import Status from '../components/Status.jsx'
+import Stepper from '../components/Stepper.jsx'
 import Ticket from '../components/Ticket.jsx'
 import { useFetch, useSecondsLeft } from '../hooks.js'
 
@@ -23,8 +25,11 @@ export default function Success() {
     return (
       <div className="page">
         <title>Your ticket | CinemaKo</title>
+        <Stepper current={3} />
         <h1 role="status">You’re booked</h1>
-        <Ticket booking={booking} />
+        <motion.div initial={{ opacity: 0, y: 48 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 18 }}>
+          <Ticket booking={booking} />
+        </motion.div>
         <p>You can find this ticket again in <Link to="/bookings">my bookings</Link>.</p>
       </div>
     )
@@ -41,6 +46,7 @@ export default function Success() {
   return (
     <div className="page">
       <title>Confirming your payment | CinemaKo</title>
+      <Stepper current={2} />
       <h1>Confirming your payment</h1>
       <p role="status">
         {patience > 0

@@ -5,9 +5,11 @@ export const price = (amount) => dinars.format(amount)
 
 const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 const day = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' })
 const shortDay = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 
 export const formatTime = (iso) => time.format(new Date(iso))
+export const formatDate = (iso) => date.format(new Date(iso))
 export const formatDay = (iso) => day.format(new Date(iso))
 export const formatShort = (iso) => `${shortDay.format(new Date(iso))}, ${formatTime(iso)}`
 
@@ -29,10 +31,10 @@ export function youtubeId(url) {
   return url?.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/)|youtu\.be\/)([\w-]{11})/)?.[1]
 }
 
-/** The poster, or else a frame from the trailer (its thumbnail usually has text on it). */
+/** A wide picture when TMDB has none: a frame from the trailer (its thumbnail usually has text on it). */
 export function stillUrl(movie) {
   const id = youtubeId(movie.trailerUrl)
-  return movie.posterUrl ?? (id && `https://i.ytimg.com/vi/${id}/maxres2.jpg`)
+  return id ? `https://i.ytimg.com/vi/${id}/maxres2.jpg` : movie.posterUrl ?? undefined
 }
 
 /** Showtimes (already sorted by the server) as [[day, showtimes], ...]. */

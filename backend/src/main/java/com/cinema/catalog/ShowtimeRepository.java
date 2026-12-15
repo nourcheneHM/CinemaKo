@@ -21,6 +21,9 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
 	@Query(SELECT_DTO + "order by s.startsAt, h.name")
 	List<ShowtimeDto> findAllDtos();
 
+	@Query(SELECT_DTO + "where s.startsAt > :after order by s.startsAt, h.name")
+	List<ShowtimeDto> findUpcoming(Instant after);
+
 	@Query(SELECT_DTO + "where m.id = :movieId and s.startsAt > :after order by s.startsAt, h.name")
 	List<ShowtimeDto> findUpcoming(Long movieId, Instant after);
 
