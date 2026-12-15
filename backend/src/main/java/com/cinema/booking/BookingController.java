@@ -5,7 +5,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 import javax.imageio.ImageIO;
@@ -37,6 +40,8 @@ import org.springframework.web.server.ResponseStatusException;
 class BookingController {
 
 	private static final int QR_PIXELS = 300;
+	private static final DateTimeFormatter USED_AT = DateTimeFormatter.ofPattern("d MMMM 'at' HH:mm", Locale.ENGLISH)
+		.withZone(ZoneId.systemDefault());
 
 	record CheckoutDto(String url) {
 	}
@@ -48,12 +53,12 @@ class BookingController {
 	}
 
 	/** seats is empty once a booking is cancelled or refunded, because its seats were freed. */
-	record BookingDto(Long id, String movieTitle, String hallName, Instant startsAt, Booking.Status status,
-			BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, List<SeatDto> seats) {
+	record BookingDto(Long id, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt,
+			Booking.Status status, BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, List<SeatDto> seats) {
 
 		static BookingDto of(BookingRow row, List<SeatRow> seats) {
-			return new BookingDto(row.id(), row.movieTitle(), row.hallName(), row.startsAt(), row.status(), row.total(),
-					row.holdExpiresAt(), row.ticketUsedAt(), seats.stream()
+			return new BookingDto(row.id(), row.movieId(), row.showtimeId(), row.movieTitle(), row.hallName(),
+					row.startsAt(), row.status(), row.total(), row.holdExpiresAt(), row.ticketUsedAt(), seats.stream()
 						.map(seat -> new SeatDto(seat.rowLabel() + seat.number(), seat.type().name(), seat.price()))
 						.toList());
 		}
@@ -104,7 +109,7 @@ class BookingController {
 		BookingRow booking = bookings.findRow(id);
 		if (!accepted) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, booking != null && booking.ticketUsedAt() != null
-					? "This ticket was already used at " + booking.ticketUsedAt() : "This booking isn't paid");
+					? "This ticket was already used on " + USED_AT.format(booking.ticketUsedAt()) : "This booking isn't paid");
 		}
 		return BookingDto.of(booking, bookings.findSeats(id));
 	}

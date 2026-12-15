@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { formatCountdown, formatDuration, price, stillUrl, toLocalInput, youtubeId } from './format.js'
+import { seatState, toggleSeat } from './seats.js'
+
+test('prices are shown in dinars with three decimals', () => {
+  assert.match(price(13.5), /^13,500\s(DT|TND)$/)
+})
+
+test('youtubeId reads every common link and nothing else', () => {
+  for (const url of ['https://www.youtube.com/watch?v=Way9Dexny3w', 'https://www.youtube.com/watch?t=3&v=Way9Dexny3w',
+    'https://youtu.be/Way9Dexny3w?si=x', 'https://www.youtube.com/embed/Way9Dexny3w']) {
+    assert.equal(youtubeId(url), 'Way9Dexny3w')
+  }
+  assert.equal(youtubeId('https://example.com/trailer.mp4'), undefined)
+  assert.equal(youtubeId(null), undefined)
+  assert.equal(stillUrl({ posterUrl: null, trailerUrl: null }), undefined)
+})
+
+test('durations, countdowns and form dates', () => {
+  assert.equal(formatDuration(166), '2 h 46')
+  assert.equal(formatDuration(45), '45 min')
+  assert.equal(formatCountdown(605), '10:05')
+  const iso = '2026-12-16T13:00:00.000Z'
+  assert.equal(new Date(toLocalInput(iso)).toISOString(), iso)
+})
+
+test('couple seats are selected and removed as a pair', () => {
+  const single = { id: 1, pairId: null }
+  const left = { id: 2, pairId: 3 }
+  const right = { id: 3, pairId: 2 }
+  assert.deepEqual(toggleSeat([1], left), [1, 2, 3])
+  assert.deepEqual(toggleSeat([1, 2, 3], right), [1])
+  assert.deepEqual(toggleSeat([1], single), [])
+})
+
+test('my own held seat is mine, someone else’s can’t look selected', () => {
+  const seat = { id: 1, rowLabel: 'A', number: 1, status: 'HELD' }
+  assert.equal(seatState(seat, [], ['A1']), 'mine')
+  assert.equal(seatState(seat, [1], []), 'HELD')
+  assert.equal(seatState({ ...seat, status: 'FREE' }, [1], []), 'selected')
+})

@@ -200,6 +200,7 @@ class PaymentTests extends BookingTestBase {
 		mvc.perform(get("/api/me/bookings").with(user(alice))).andExpect(jsonPath("$", hasSize(1)))
 			.andExpect(jsonPath("$[0].id").value(booking)).andExpect(jsonPath("$[0].status").value("HELD"))
 			.andExpect(jsonPath("$[0].total").value(25.03))
+			.andExpect(jsonPath("$[0].movieId").value(movie)).andExpect(jsonPath("$[0].showtimeId").value(showtime))
 			.andExpect(jsonPath("$[0].seats[*].label").value(contains("A1", "A2")));
 	}
 

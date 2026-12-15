@@ -1,0 +1,55 @@
+import { useState } from 'react'
+import { api } from '../api.js'
+import Field from '../components/Field.jsx'
+import Status from '../components/Status.jsx'
+import { toLocalInput } from '../format.js'
+import { useAction, useFetch } from '../hooks.js'
+
+export default function HallRequest() {
+  const halls = useFetch('/halls')
+  const [sent, setSent] = useState(false)
+  const [now] = useState(() => toLocalInput(new Date().toISOString()))
+  const submit = useAction(async (form) => {
+    await api('/hall-requests', {
+      method: 'POST',
+      body: {
+        hallId: Number(form.get('hallId')),
+        startsAt: new Date(form.get('startsAt')).toISOString(),
+        endsAt: new Date(form.get('endsAt')).toISOString(),
+        guestCount: Number(form.get('guestCount')),
+        message: form.get('message') || null,
+      },
+    })
+    setSent(true)
+  })
+
+  if (sent) {
+    return (
+      <div className="page narrow">
+        <h1 role="status">Request sent</h1>
+        <p>Our team will check whether the hall is free and contact you at the email on your account.</p>
+        <button type="button" onClick={() => setSent(false)}>Request another date</button>
+      </div>
+    )
+  }
+  return (
+    <div className="page narrow">
+      <title>Private hire | CinemaKo</title>
+      <h1>Hire a hall</h1>
+      <p>For birthdays, premieres or talks. Tell us when, and how many people are coming.</p>
+      <Status of={halls} />
+      {halls.data && (
+        <form onSubmit={(event) => { event.preventDefault(); submit.run(new FormData(event.target)) }}>
+          <Field label="Hall" name="hallId" type="select" required
+            options={halls.data.map((hall) => [hall.id, `${hall.name}, ${hall.capacity} seats`])} />
+          <Field label="Starts" name="startsAt" type="datetime-local" min={now} required />
+          <Field label="Ends" name="endsAt" type="datetime-local" min={now} required />
+          <Field label="Number of guests" name="guestCount" type="number" min={1} max={1000} required />
+          <Field label="What are you planning? (optional)" name="message" type="textarea" maxLength={2000} />
+          {submit.error && <p className="notice error" role="alert">{submit.error}</p>}
+          <button type="submit" className="primary" disabled={submit.busy}>Send request</button>
+        </form>
+      )}
+    </div>
+  )
+}

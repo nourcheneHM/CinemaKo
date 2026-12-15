@@ -52,15 +52,14 @@ class StripeGateway {
 	}
 
 	CheckoutSession createSession(Long bookingId, String movieTitle, List<SeatRow> seats, Instant expiresAt) {
-		String returnUrl = frontendUrl + "/bookings/" + bookingId;
 		var params = SessionCreateParams.builder()
 			.setMode(SessionCreateParams.Mode.PAYMENT)
 			// Card only: other methods can confirm days later, long after the hold is gone
 			.addAllowedPaymentMethodType(SessionCreateParams.AllowedPaymentMethodType.CARD)
 			.setExpiresAt(expiresAt.getEpochSecond())
 			.putMetadata("booking_id", bookingId.toString())
-			.setSuccessUrl(returnUrl + "?payment=done")
-			.setCancelUrl(returnUrl)
+			.setSuccessUrl(frontendUrl + "/bookings/" + bookingId + "/success")
+			.setCancelUrl(frontendUrl + "/checkout/" + bookingId)
 			.addAllLineItem(seats.stream().map(seat -> lineItem(movieTitle, seat)).toList())
 			.build();
 		try {
