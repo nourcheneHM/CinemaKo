@@ -2,6 +2,7 @@ package com.cinema.booking;
 
 import com.stripe.exception.EventDataObjectDeserializationException;
 import com.stripe.exception.SignatureVerificationException;
+import com.stripe.model.MetadataStore;
 import com.stripe.model.checkout.Session;
 import com.stripe.net.Webhook;
 
@@ -15,6 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 class StripeWebhookController {
+
+	private static final String PAYMENT_FAILED = "payment_intent.payment_failed";
 
 	private final PaymentService payments;
 	private final String webhookSecret;
@@ -38,22 +41,25 @@ class StripeWebhookController {
 		catch (SignatureVerificationException e) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid signature");
 		}
-		if (!event.getType().startsWith("checkout.session.")) {
+		if (!event.getType().startsWith("checkout.session.") && !event.getType().equals(PAYMENT_FAILED)) {
 			return;
 		}
 		// "Unsafe" only means the account may use another API version; the fields read here exist in all of them
-		var session = (Session) event.getDataObjectDeserializer().deserializeUnsafe();
-		String bookingId = session.getMetadata() == null ? null : session.getMetadata().get("booking_id");
+		var object = event.getDataObjectDeserializer().deserializeUnsafe();
+		var metadata = ((MetadataStore<?>) object).getMetadata();
+		String bookingId = metadata == null ? null : metadata.get("booking_id");
 		if (bookingId == null) {
 			return; // not created by this app, e.g. from "stripe trigger"
 		}
 		switch (event.getType()) {
 			case "checkout.session.completed" -> {
+				var session = (Session) object;
 				if ("paid".equals(session.getPaymentStatus())) {
 					payments.paymentCompleted(Long.valueOf(bookingId), session.getId(), session.getPaymentIntent());
 				}
 			}
-			case "checkout.session.expired" -> payments.sessionExpired(Long.valueOf(bookingId), session.getId());
+			case "checkout.session.expired" -> payments.sessionExpired(Long.valueOf(bookingId), ((Session) object).getId());
+			case PAYMENT_FAILED -> payments.paymentFailed(Long.valueOf(bookingId));
 			default -> {
 			}
 		}

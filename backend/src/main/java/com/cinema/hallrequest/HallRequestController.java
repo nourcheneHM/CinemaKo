@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.cinema.catalog.HallRepository;
 import com.cinema.catalog.ShowtimeRepository;
+import com.cinema.hallrequest.HallRequestEmails.HallRequestEvent;
 import com.cinema.hallrequest.HallRequestRepository.HallRequestDto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Future;
@@ -13,6 +14,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -41,11 +43,14 @@ class HallRequestController {
 	private final HallRequestRepository requests;
 	private final HallRepository halls;
 	private final ShowtimeRepository showtimes;
+	private final ApplicationEventPublisher events;
 
-	HallRequestController(HallRequestRepository requests, HallRepository halls, ShowtimeRepository showtimes) {
+	HallRequestController(HallRequestRepository requests, HallRepository halls, ShowtimeRepository showtimes,
+			ApplicationEventPublisher events) {
 		this.requests = requests;
 		this.halls = halls;
 		this.showtimes = showtimes;
+		this.events = events;
 	}
 
 	@PostMapping("/hall-requests")
@@ -59,6 +64,7 @@ class HallRequestController {
 		}
 		var saved = requests.save(new HallRequest(Long.valueOf(jwt.getSubject()), request.hallId(), request.startsAt(),
 				request.endsAt(), request.guestCount(), request.message()));
+		events.publishEvent(new HallRequestEvent(saved.getId(), HallRequest.Status.PENDING));
 		return new CreatedDto(saved.getId(), HallRequest.Status.PENDING);
 	}
 
@@ -89,6 +95,7 @@ class HallRequestController {
 					? new ResponseStatusException(HttpStatus.CONFLICT, "This request was already decided")
 					: new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
+		events.publishEvent(new HallRequestEvent(id, status));
 	}
 
 }

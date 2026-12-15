@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Says we support both modes, so mail apps don't invert the colours themselves -->
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title th:text="${email.subject}">Subject</title>
+  <style>
+    :root { color-scheme: light dark; supported-color-schemes: light dark; }
+    @media (max-width: 620px) {
+      .outer { padding: 0 !important; }
+      .pad { padding-left: 20px !important; padding-right: 20px !important; }
+      .button { display: block !important; text-align: center !important; }
+    }
+    @media (prefers-color-scheme: dark) {
+      .outer { background-color: #031a1f !important; }
+      .card { background-color: #0d3b43 !important; }
+      .text, .value { color: #e8f1ee !important; }
+      .label, .foot { color: #a3c1c0 !important; }
+      .line { border-color: #2f6a72 !important; }
+    }
+  </style>
+</head>
+<body style="margin:0; padding:0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+  <tr>
+    <td class="outer" align="center" bgcolor="#dfe9e7" style="padding:32px 12px; background-color:#dfe9e7;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; font-family:Archivo, Arial, Helvetica, sans-serif;">
+        <tr>
+          <td class="pad" bgcolor="#052a31" style="padding:22px 36px; background-color:#052a31; border-bottom:4px solid #ffbe78; color:#e8f1ee; font-size:22px; font-weight:800;">CinemaKo</td>
+        </tr>
+        <tr>
+          <td class="card pad" bgcolor="#ffffff" style="padding:32px 36px; background-color:#ffffff;">
+            <h1 class="text" style="margin:0 0 18px; color:#052a31; font-size:28px; line-height:1.15;" th:text="${email.heading}">Heading</h1>
+            <p class="text" style="margin:0 0 16px; color:#052a31; font-size:16px; line-height:1.55;"
+               th:each="paragraph : ${email.paragraphs}" th:text="${paragraph}">Paragraph</p>
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;" th:unless="${email.details.isEmpty()}">
+              <tr th:each="detail : ${email.details}">
+                <td class="label line" width="32%" valign="top" style="padding:10px 12px 10px 0; border-top:1px solid #c5d6d4; color:#3d5f63; font-size:15px; line-height:1.4;" th:text="${detail.label}">Label</td>
+                <td class="value line" valign="top" style="padding:10px 0; border-top:1px solid #c5d6d4; color:#052a31; font-size:16px; line-height:1.4; font-weight:bold; word-break:break-word;" th:text="${detail.value}">Value</td>
+              </tr>
+            </table>
+
+            <!-- White all around, so the code still scans on a dark background -->
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 24px;" th:if="${email.qrPng != null}">
+              <tr>
+                <td bgcolor="#ffffff" style="padding:12px; background-color:#ffffff;"><img src="cid:qr" width="240" height="240" alt="Your ticket QR code" style="display:block; border:0;"></td>
+              </tr>
+            </table>
+
+            <a class="button" th:if="${email.link != null}" th:href="${email.link.url}" th:text="${email.link.label}"
+               style="display:inline-block; padding:13px 22px; background-color:#ffbe78; border-radius:4px; color:#052a31; font-size:16px; font-weight:bold; text-decoration:none;">Link</a>
+          </td>
+        </tr>
+        <tr>
+          <td class="foot pad" style="padding:18px 36px; color:#3d5f63; font-size:14px; line-height:1.5;">You received this email because this address has a CinemaKo account.</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

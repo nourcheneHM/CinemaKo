@@ -7,6 +7,7 @@ import com.cinema.booking.Booking.Status;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,10 +26,12 @@ class PaymentService {
 
 	private final BookingRepository bookings;
 	private final StripeGateway stripe;
+	private final ApplicationEventPublisher events;
 
-	PaymentService(BookingRepository bookings, StripeGateway stripe) {
+	PaymentService(BookingRepository bookings, StripeGateway stripe, ApplicationEventPublisher events) {
 		this.bookings = bookings;
 		this.stripe = stripe;
+		this.events = events;
 	}
 
 	/** Returns the URL of the payment page. */
@@ -64,14 +67,29 @@ class PaymentService {
 			return;
 		}
 		switch (booking.getStatus()) {
-			case HELD -> booking.setStatus(Status.PAID);
+			case HELD -> {
+				bookings.lockInvoiceNumbers();
+				booking.pay(bookings.nextInvoiceNumber(), Instant.now());
+				publish(bookingId, BookingEvent.Type.PAID);
+			}
 			case CANCELLED -> {
 				// The hold ended and its seats were freed. If the refund fails, Stripe sends the event again.
 				stripe.refund(bookingId, paymentIntentId);
 				booking.setStatus(Status.REFUNDED);
+				publish(bookingId, BookingEvent.Type.REFUNDED);
 			}
 			case PAID, REFUNDED -> log.info("Booking {} was already handled", bookingId);
 		}
+	}
+
+	/** A declined card. The customer can try again on the same page, so only the first one is reported to them. */
+	void paymentFailed(Long bookingId) {
+		bookings.findLockedById(bookingId)
+			.filter(booking -> booking.getStatus() == Status.HELD && booking.getPaymentFailedAt() == null)
+			.ifPresent(booking -> {
+				booking.setPaymentFailedAt(Instant.now());
+				publish(bookingId, BookingEvent.Type.PAYMENT_FAILED);
+			});
 	}
 
 	void sessionExpired(Long bookingId, String sessionId) {
@@ -80,7 +98,12 @@ class PaymentService {
 			.ifPresent(booking -> {
 				booking.setStatus(Status.CANCELLED);
 				bookings.freeSeats(bookingId);
+				publish(bookingId, BookingEvent.Type.EXPIRED);
 			});
+	}
+
+	private void publish(Long bookingId, BookingEvent.Type type) {
+		events.publishEvent(new BookingEvent(bookingId, type));
 	}
 
 }

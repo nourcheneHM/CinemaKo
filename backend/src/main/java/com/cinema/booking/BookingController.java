@@ -1,27 +1,18 @@
 package com.cinema.booking;
 
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Collectors;
-
-import javax.imageio.ImageIO;
 
 import com.cinema.booking.BookingRepository.BookingRow;
 import com.cinema.booking.BookingRepository.SeatRow;
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.WriterException;
-import com.google.zxing.qrcode.QRCodeWriter;
+import com.cinema.mail.Formats;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -38,10 +29,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api")
 class BookingController {
-
-	private static final int QR_PIXELS = 300;
-	private static final DateTimeFormatter USED_AT = DateTimeFormatter.ofPattern("d MMMM 'at' HH:mm", Locale.ENGLISH)
-		.withZone(ZoneId.systemDefault());
 
 	record CheckoutDto(String url) {
 	}
@@ -68,11 +55,14 @@ class BookingController {
 	private final BookingRepository bookings;
 	private final PaymentService payments;
 	private final TicketTokens tokens;
+	private final ApplicationEventPublisher events;
 
-	BookingController(BookingRepository bookings, PaymentService payments, TicketTokens tokens) {
+	BookingController(BookingRepository bookings, PaymentService payments, TicketTokens tokens,
+			ApplicationEventPublisher events) {
 		this.bookings = bookings;
 		this.payments = payments;
 		this.tokens = tokens;
+		this.events = events;
 	}
 
 	@GetMapping("/me/bookings")
@@ -90,14 +80,14 @@ class BookingController {
 	}
 
 	@GetMapping(path = "/bookings/{id}/ticket", produces = MediaType.IMAGE_PNG_VALUE)
-	byte[] ticket(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) throws IOException, WriterException {
+	byte[] ticket(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
 		var booking = bookings.findById(id)
 			.filter(found -> found.getUserId().equals(Long.valueOf(jwt.getSubject())))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		if (booking.getStatus() != Booking.Status.PAID) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking isn't paid");
 		}
-		return qrPng(tokens.create(id));
+		return tokens.qrPng(id);
 	}
 
 	@PostMapping("/admin/tickets/verify")
@@ -109,22 +99,10 @@ class BookingController {
 		BookingRow booking = bookings.findRow(id);
 		if (!accepted) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, booking != null && booking.ticketUsedAt() != null
-					? "This ticket was already used on " + USED_AT.format(booking.ticketUsedAt()) : "This booking isn't paid");
+					? "This ticket was already used on " + Formats.dayAndTime(booking.ticketUsedAt()) : "This booking isn't paid");
 		}
+		events.publishEvent(new BookingEvent(id, BookingEvent.Type.TICKET_USED));
 		return BookingDto.of(booking, bookings.findSeats(id));
-	}
-
-	private static byte[] qrPng(String text) throws IOException, WriterException {
-		var matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, QR_PIXELS, QR_PIXELS);
-		var image = new BufferedImage(matrix.getWidth(), matrix.getHeight(), BufferedImage.TYPE_BYTE_BINARY);
-		for (int x = 0; x < matrix.getWidth(); x++) {
-			for (int y = 0; y < matrix.getHeight(); y++) {
-				image.setRGB(x, y, matrix.get(x, y) ? 0x000000 : 0xFFFFFF);
-			}
-		}
-		var png = new ByteArrayOutputStream();
-		ImageIO.write(image, "png", png);
-		return png.toByteArray();
 	}
 
 }

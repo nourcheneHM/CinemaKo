@@ -10,6 +10,7 @@ import com.cinema.booking.Booking.BookedSeat;
 import com.cinema.catalog.SeatRepository;
 import com.cinema.catalog.ShowtimeRepository;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -29,13 +30,15 @@ class HoldService {
 	private final ShowtimeRepository showtimes;
 	private final SeatRepository seats;
 	private final UserRepository users;
+	private final ApplicationEventPublisher events;
 
 	HoldService(BookingRepository bookings, ShowtimeRepository showtimes, SeatRepository seats,
-			UserRepository users) {
+			UserRepository users, ApplicationEventPublisher events) {
 		this.bookings = bookings;
 		this.showtimes = showtimes;
 		this.seats = seats;
 		this.users = users;
+		this.events = events;
 	}
 
 	Booking hold(Long showtimeId, Set<Long> seatIds, Long userId) {
@@ -55,7 +58,7 @@ class HoldService {
 		}
 		// Locked, so parallel requests by one user can't each pass the seat limit
 		users.findLockedById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-		bookings.releaseExpired(now);
+		releaseExpired(now);
 		if (bookings.countSeats(userId, showtimeId) + chosen.size() > MAX_SEATS_PER_USER) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT,
 					"You can book at most " + MAX_SEATS_PER_USER + " seats for one showtime");
@@ -65,7 +68,9 @@ class HoldService {
 			.toList();
 		try {
 			// The unique constraint on (showtime_id, seat_id) decides who wins
-			return bookings.saveAndFlush(new Booking(userId, showtimeId, now.plus(HOLD), booked));
+			var booking = bookings.saveAndFlush(new Booking(userId, showtimeId, now.plus(HOLD), booked));
+			events.publishEvent(new BookingEvent(booking.getId(), BookingEvent.Type.HELD));
+			return booking;
 		}
 		catch (DataIntegrityViolationException e) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "One of these seats was just taken");
@@ -81,7 +86,11 @@ class HoldService {
 
 	@Scheduled(fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
 	void releaseExpired() {
-		bookings.releaseExpired(Instant.now());
+		releaseExpired(Instant.now());
+	}
+
+	private void releaseExpired(Instant now) {
+		bookings.releaseExpired(now).forEach(id -> events.publishEvent(new BookingEvent(id, BookingEvent.Type.EXPIRED)));
 	}
 
 }

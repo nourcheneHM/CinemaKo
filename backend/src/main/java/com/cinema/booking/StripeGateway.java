@@ -58,6 +58,10 @@ class StripeGateway {
 			.addAllowedPaymentMethodType(SessionCreateParams.AllowedPaymentMethodType.CARD)
 			.setExpiresAt(expiresAt.getEpochSecond())
 			.putMetadata("booking_id", bookingId.toString())
+			// Again on the payment, because a declined card is reported for the payment and not for the session
+			.setPaymentIntentData(SessionCreateParams.PaymentIntentData.builder()
+				.putMetadata("booking_id", bookingId.toString())
+				.build())
 			.setSuccessUrl(frontendUrl + "/bookings/" + bookingId + "/success")
 			.setCancelUrl(frontendUrl + "/checkout/" + bookingId)
 			.addAllLineItem(seats.stream().map(seat -> lineItem(movieTitle, seat)).toList())

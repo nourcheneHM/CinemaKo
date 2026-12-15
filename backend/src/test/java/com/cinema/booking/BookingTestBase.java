@@ -1,20 +1,37 @@
 package com.cinema.booking;
 
+import java.io.ByteArrayInputStream;
+import java.time.Instant;
 import java.util.List;
 
+import javax.imageio.ImageIO;
+
+import com.cinema.booking.StripeGateway.CheckoutSession;
+import com.cinema.mail.RecordingMailSender;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeReader;
 import com.jayway.jsonpath.JsonPath;
+import com.stripe.net.Webhook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -23,7 +40,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Not @Transactional: competing requests need committed data. Creates its own rows and deletes them afterwards. */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(RecordingMailSender.class)
 abstract class BookingTestBase {
+
+	static final String COMPLETED = "checkout.session.completed";
+	static final String EXPIRED = "checkout.session.expired";
+
+	@MockitoBean StripeGateway stripe;
+	@Value("${app.stripe-webhook-secret}") String webhookSecret;
 
 	@Autowired MockMvc mvc;
 	@Autowired JdbcClient db;
@@ -35,6 +59,9 @@ abstract class BookingTestBase {
 	long showtime;
 	/** 12 seats: STANDARD, VIP, unpaired COUPLE, WHEELCHAIR, 6 STANDARD, then a linked COUPLE pair. */
 	List<Long> seats;
+	/** Alice's latest hold. */
+	long booking;
+	String session;
 
 	@BeforeEach
 	void createFixtures() {
@@ -97,6 +124,64 @@ abstract class BookingTestBase {
 
 	static long bookingId(ResultActions result) throws Exception {
 		return JsonPath.<Integer>read(result.andReturn().getResponse().getContentAsString(), "$.bookingId");
+	}
+
+	void aliceHoldsTwoSeats() throws Exception {
+		aliceHolds(seats.get(0), seats.get(1));
+	}
+
+	void aliceHolds(Long... seatIds) throws Exception {
+		booking = bookingId(hold(alice, seatIds).andExpect(status().isCreated()));
+		session = "cs_test_" + booking;
+		when(stripe.createSession(any(), any(), any(), any())).thenReturn(new CheckoutSession(session, "https://pay.test/1"));
+	}
+
+	ResultActions checkout(long user) throws Exception {
+		return mvc.perform(post("/api/bookings/" + booking + "/checkout").with(user(user)));
+	}
+
+	ResultActions verifyTicket(String token) throws Exception {
+		return mvc.perform(post("/api/admin/tickets/verify")
+			.with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+			.contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"));
+	}
+
+	ResultActions webhook(String type) throws Exception {
+		return signed(payload(type, booking, session, "paid"));
+	}
+
+	ResultActions paymentFails() throws Exception {
+		return signed("""
+				{"id":"evt_1","object":"event","api_version":"2020-08-27","type":"payment_intent.payment_failed","data":{"object":{
+				"id":"pi_test","object":"payment_intent","metadata":{"booking_id":"%d"}}}}""".formatted(booking));
+	}
+
+	ResultActions signed(String payload) throws Exception {
+		return send(payload, signature(payload, webhookSecret, Instant.now().getEpochSecond()));
+	}
+
+	ResultActions send(String payload, String signature) throws Exception {
+		return mvc.perform(post("/api/stripe/webhook").contentType(MediaType.APPLICATION_JSON)
+			.header("Stripe-Signature", signature).content(payload));
+	}
+
+	static String signature(String payload, String secret, long timestamp) throws Exception {
+		return "t=" + timestamp + ",v1=" + Webhook.Util.computeHmacSha256(secret, timestamp + "." + payload);
+	}
+
+	/** An old api_version, because a Stripe account's version rarely matches the library's. */
+	static String payload(String type, long bookingId, String session, String paymentStatus) {
+		return """
+				{"id":"evt_1","object":"event","api_version":"2020-08-27","type":"%s","data":{"object":{
+				"id":"%s","object":"checkout.session","payment_intent":"pi_test","payment_status":"%s",
+				"metadata":{"booking_id":"%d"}}}}""".formatted(type, session, paymentStatus, bookingId);
+	}
+
+	static String readQr(byte[] png) throws Exception {
+		var image = ImageIO.read(new ByteArrayInputStream(png));
+		int[] pixels = image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+		var source = new RGBLuminanceSource(image.getWidth(), image.getHeight(), pixels);
+		return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source))).getText();
 	}
 
 }

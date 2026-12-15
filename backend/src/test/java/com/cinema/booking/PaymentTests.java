@@ -1,28 +1,15 @@
 package com.cinema.booking;
 
-import java.io.ByteArrayInputStream;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
-import javax.imageio.ImageIO;
-
-import com.cinema.booking.StripeGateway.CheckoutSession;
-import com.google.zxing.BinaryBitmap;
-import com.google.zxing.RGBLuminanceSource;
-import com.google.zxing.common.HybridBinarizer;
-import com.google.zxing.qrcode.QRCodeReader;
-import com.stripe.net.Webhook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +24,6 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -46,20 +32,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Stripe's API is mocked; webhook signatures are real. */
 class PaymentTests extends BookingTestBase {
 
-	private static final String COMPLETED = "checkout.session.completed";
-	private static final String EXPIRED = "checkout.session.expired";
-
-	@MockitoBean StripeGateway stripe;
-	@Value("${app.stripe-webhook-secret}") String webhookSecret;
-
-	long booking;
-	String session;
-
 	@BeforeEach
-	void aliceHoldsTwoSeats() throws Exception {
-		booking = bookingId(hold(alice, seats.get(0), seats.get(1)).andExpect(status().isCreated()));
-		session = "cs_test_" + booking;
-		when(stripe.createSession(any(), any(), any(), any())).thenReturn(new CheckoutSession(session, "https://pay.test/1"));
+	void setUp() throws Exception {
+		aliceHoldsTwoSeats();
 	}
 
 	@Test
@@ -204,50 +179,8 @@ class PaymentTests extends BookingTestBase {
 			.andExpect(jsonPath("$[0].seats[*].label").value(contains("A1", "A2")));
 	}
 
-	private ResultActions checkout(long user) throws Exception {
-		return mvc.perform(post("/api/bookings/" + booking + "/checkout").with(user(user)));
-	}
-
-	private ResultActions verifyTicket(String token) throws Exception {
-		return mvc.perform(post("/api/admin/tickets/verify")
-			.with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
-			.contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"));
-	}
-
 	private String ticketUrl() {
 		return "/api/bookings/" + booking + "/ticket";
-	}
-
-	private ResultActions webhook(String type) throws Exception {
-		return signed(payload(type, booking, session, "paid"));
-	}
-
-	private ResultActions signed(String payload) throws Exception {
-		return send(payload, signature(payload, webhookSecret, Instant.now().getEpochSecond()));
-	}
-
-	private ResultActions send(String payload, String signature) throws Exception {
-		return mvc.perform(post("/api/stripe/webhook").contentType(MediaType.APPLICATION_JSON)
-			.header("Stripe-Signature", signature).content(payload));
-	}
-
-	private static String signature(String payload, String secret, long timestamp) throws Exception {
-		return "t=" + timestamp + ",v1=" + Webhook.Util.computeHmacSha256(secret, timestamp + "." + payload);
-	}
-
-	/** An old api_version, because a Stripe account's version rarely matches the library's. */
-	private static String payload(String type, long bookingId, String session, String paymentStatus) {
-		return """
-				{"id":"evt_1","object":"event","api_version":"2020-08-27","type":"%s","data":{"object":{
-				"id":"%s","object":"checkout.session","payment_intent":"pi_test","payment_status":"%s",
-				"metadata":{"booking_id":"%d"}}}}""".formatted(type, session, paymentStatus, bookingId);
-	}
-
-	private static String readQr(byte[] png) throws Exception {
-		var image = ImageIO.read(new ByteArrayInputStream(png));
-		int[] pixels = image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
-		var source = new RGBLuminanceSource(image.getWidth(), image.getHeight(), pixels);
-		return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source))).getText();
 	}
 
 }

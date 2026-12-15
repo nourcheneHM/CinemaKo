@@ -18,8 +18,9 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 	record TakenSeat(Long seatId, Booking.Status status) {
 	}
 
-	record BookingRow(Long id, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt, Booking.Status status,
-			BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt) {
+	record BookingRow(Long id, String email, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt, Booking.Status status,
+			BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, Long invoiceNumber,
+			Instant paidAt) {
 	}
 
 	record SeatRow(Long bookingId, String rowLabel, int number, SeatType type, BigDecimal price) {
@@ -27,8 +28,9 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 
 	String SELECT_ROW = """
 			select new com.cinema.booking.BookingRepository$BookingRow(
-			    b.id, m.id, st.id, m.title, h.name, st.startsAt, b.status, b.total, b.holdExpiresAt, b.ticketUsedAt)
-			from Booking b join Showtime st on st.id = b.showtimeId
+			    b.id, u.email, m.id, st.id, m.title, h.name, st.startsAt, b.status, b.total, b.holdExpiresAt, b.ticketUsedAt,
+			    b.invoiceNumber, b.paidAt)
+			from Booking b join User u on u.id = b.userId join Showtime st on st.id = b.showtimeId
 			join Movie m on m.id = st.movieId join Hall h on h.id = st.hallId
 			""";
 
@@ -69,8 +71,17 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 			""")
 	List<TakenSeat> findTakenSeats(Long showtimeId, Instant now);
 
-	/** Cancels expired holds and frees their seats. Locks in id order, so concurrent calls don't deadlock. */
-	@Modifying
+	/** Payments wait here for each other until they commit, so invoice numbers have no gaps or duplicates. */
+	@Query(value = "SELECT 1 FROM pg_advisory_xact_lock(hashtext('invoice_number'))", nativeQuery = true)
+	int lockInvoiceNumbers();
+
+	@Query("select coalesce(max(b.invoiceNumber), 0) + 1 from Booking b")
+	long nextInvoiceNumber();
+
+	/**
+	 * Cancels expired holds, frees their seats and returns their ids. Locks in id order, so concurrent calls don't
+	 * deadlock.
+	 */
 	@Query(value = """
 			WITH expired AS (
 			    SELECT id FROM bookings
@@ -78,10 +89,12 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 			    ORDER BY id FOR UPDATE
 			), cancelled AS (
 			    UPDATE bookings SET status = 'CANCELLED' WHERE id IN (SELECT id FROM expired)
+			), freed AS (
+			    DELETE FROM booking_seats WHERE booking_id IN (SELECT id FROM expired)
 			)
-			DELETE FROM booking_seats WHERE booking_id IN (SELECT id FROM expired)
+			SELECT id FROM expired
 			""", nativeQuery = true)
-	void releaseExpired(Instant now);
+	List<Long> releaseExpired(Instant now);
 
 	@Modifying
 	@Query("""

@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -46,14 +47,16 @@ class AuthController {
 	private final PasswordEncoder passwordEncoder;
 	private final JwtEncoder jwtEncoder;
 	private final LoginRateLimiter rateLimiter;
+	private final ApplicationEventPublisher events;
 	private final String dummyHash;
 
 	AuthController(UserRepository users, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
-			LoginRateLimiter rateLimiter) {
+			LoginRateLimiter rateLimiter, ApplicationEventPublisher events) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtEncoder = jwtEncoder;
 		this.rateLimiter = rateLimiter;
+		this.events = events;
 		this.dummyHash = passwordEncoder.encode("no such user");
 	}
 
@@ -66,11 +69,13 @@ class AuthController {
 		}
 		var user = new User(normalize(request.email()), passwordEncoder.encode(request.password()), User.Role.CUSTOMER);
 		try {
-			return issueToken(users.saveAndFlush(user));
+			users.saveAndFlush(user);
 		}
 		catch (DataIntegrityViolationException e) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
 		}
+		events.publishEvent(new WelcomeEmail.Registered(normalize(request.email())));
+		return issueToken(user);
 	}
 
 	@PostMapping("/login")

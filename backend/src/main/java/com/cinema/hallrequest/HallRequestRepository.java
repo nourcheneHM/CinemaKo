@@ -13,13 +13,17 @@ interface HallRequestRepository extends JpaRepository<HallRequest, Long> {
 			int guestCount, String message, HallRequest.Status status) {
 	}
 
-	@Query("""
+	String SELECT_DTO = """
 			select new com.cinema.hallrequest.HallRequestRepository$HallRequestDto(
 			    r.id, u.email, h.id, h.name, r.startsAt, r.endsAt, r.guestCount, r.message, r.status)
 			from HallRequest r join User u on u.id = r.userId join Hall h on h.id = r.hallId
-			order by r.id desc
-			""")
+			""";
+
+	@Query(SELECT_DTO + "order by r.id desc")
 	List<HallRequestDto> findAllDtos();
+
+	@Query(SELECT_DTO + "where r.id = :id")
+	HallRequestDto findDto(Long id);
 
 	/** Only a pending request can be decided, so two admins can't overwrite each other. */
 	@Modifying

@@ -45,6 +45,12 @@ class Booking {
 
 	private Instant ticketUsedAt;
 
+	private Long invoiceNumber;
+
+	private Instant paidAt;
+
+	private Instant paymentFailedAt;
+
 	@ElementCollection
 	@CollectionTable(name = "booking_seats", joinColumns = @JoinColumn(name = "booking_id"))
 	private List<BookedSeat> seats;
@@ -65,6 +71,12 @@ class Booking {
 	void startCheckout(String stripeSessionId, Instant holdExpiresAt) {
 		this.stripeSessionId = stripeSessionId;
 		this.holdExpiresAt = holdExpiresAt;
+	}
+
+	void pay(long invoiceNumber, Instant paidAt) {
+		this.status = Status.PAID;
+		this.invoiceNumber = invoiceNumber;
+		this.paidAt = paidAt;
 	}
 
 	Long getId() {
@@ -89,6 +101,14 @@ class Booking {
 
 	Instant getHoldExpiresAt() {
 		return holdExpiresAt;
+	}
+
+	Instant getPaymentFailedAt() {
+		return paymentFailedAt;
+	}
+
+	void setPaymentFailedAt(Instant paymentFailedAt) {
+		this.paymentFailedAt = paymentFailedAt;
 	}
 
 	BigDecimal getTotal() {
