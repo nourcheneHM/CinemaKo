@@ -31,9 +31,9 @@ export function useFetch(path, pollMs) {
 }
 
 /** Every film with its upcoming showtimes: nowShowing (the one that plays next first) and comingSoon. */
-export function useProgramme() {
-  const movies = useFetch('/movies')
-  const showtimes = useFetch('/showtimes')
+export function useProgramme(wanted = true) {
+  const movies = useFetch(wanted ? '/movies' : null)
+  const showtimes = useFetch(wanted ? '/showtimes' : null)
   const data = useMemo(() => {
     if (!movies.data || !showtimes.data) return undefined
     const films = movies.data.map((movie) => ({ ...movie, showtimes: showtimes.data.filter((s) => s.movieId === movie.id) }))
@@ -80,6 +80,14 @@ export function useAction(action) {
   }
   return { run, busy, error }
 }
+
+function subscribeScroll(listener) {
+  window.addEventListener('scroll', listener, { passive: true })
+  return () => window.removeEventListener('scroll', listener)
+}
+
+/** Whether the page is scrolled further than this many pixels. */
+export const useScrolled = (distance) => useSyncExternalStore(subscribeScroll, () => window.scrollY > distance)
 
 /** Seconds left until an ISO date, updated every second, never below 0. */
 export function useSecondsLeft(until) {

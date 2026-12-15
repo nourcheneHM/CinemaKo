@@ -63,6 +63,10 @@ public class RecordingMailSender extends JavaMailSenderImpl {
 		}
 	}
 
+	public void clear() {
+		received.clear();
+	}
+
 	/** Waits for an email with this recipient, subject and piece of plain text. */
 	public Received await(String to, String subject, String text) {
 		return Awaitility.await().atMost(Duration.ofSeconds(15))

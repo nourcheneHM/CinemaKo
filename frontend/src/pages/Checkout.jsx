@@ -1,11 +1,14 @@
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.js'
 import { Button } from '../components/Button.jsx'
+import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import BookingSummary from '../components/BookingSummary.jsx'
 import Countdown from '../components/Countdown.jsx'
 import Status from '../components/Status.jsx'
 import Stepper from '../components/Stepper.jsx'
 import { useAction, useFetch, useSecondsLeft } from '../hooks.js'
+import { toast } from '../toast.js'
+import { NotFound } from './Errors.jsx'
 
 /** The last step before Stripe, and where Stripe sends people who cancel. */
 export default function Checkout() {
@@ -21,11 +24,12 @@ export default function Checkout() {
   })
   const release = useAction(async () => {
     await api(`/showtimes/${booking.showtimeId}/holds/${bookingId}`, { method: 'DELETE' })
+    toast('Your seats are released.')
     navigate(`/movies/${booking.movieId}/showtimes/${booking.showtimeId}`)
   })
 
   if (!bookings.data) return <div className="page narrow"><Status of={bookings} /></div>
-  if (!booking) return <div className="page narrow"><h1>Booking not found</h1><p><Link to="/bookings">Go to my bookings</Link></p></div>
+  if (!booking) return <NotFound what="booking" />
   if (booking.status === 'PAID') {
     return <div className="page narrow"><h1>This booking is already paid</h1><p><Link to={`/bookings/${bookingId}/success`}>Show the ticket</Link></p></div>
   }
@@ -41,6 +45,7 @@ export default function Checkout() {
   return (
     <div className="booking">
       <title>Checkout | CinemaKo</title>
+      <Breadcrumbs trail={[['Home', '/'], ['My bookings', '/bookings']]} page="Payment" />
       <Stepper current={2} links={[`/movies/${booking.movieId}`, `/movies/${booking.movieId}/showtimes/${booking.showtimeId}`]} />
       <div className="booking-main pay">
         <h1>Check and pay</h1>

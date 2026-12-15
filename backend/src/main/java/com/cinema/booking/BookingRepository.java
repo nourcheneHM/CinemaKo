@@ -26,6 +26,13 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 	record SeatRow(Long bookingId, String rowLabel, int number, SeatType type, BigDecimal price) {
 	}
 
+	/** total is null when nothing was sold. */
+	record Sales(BigDecimal total, Long bookings) {
+	}
+
+	record Showing(Long showtimeId, String movieTitle, String hallName, Instant startsAt, Long soldSeats, Long capacity) {
+	}
+
 	String SELECT_ROW = """
 			select new com.cinema.booking.BookingRepository$BookingRow(
 			    b.id, u.email, m.id, st.id, m.title, h.name, st.startsAt, b.status, b.total, b.holdExpiresAt, b.ticketUsedAt,
@@ -44,6 +51,28 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 
 	@Query(SELECT_SEATS + "where b.userId = :userId order by s.rowLabel, s.number")
 	List<SeatRow> findSeatsByUser(Long userId);
+
+	@Query(SELECT_ROW + "order by b.id desc")
+	List<BookingRow> findAllRows();
+
+	@Query(SELECT_SEATS + "order by s.rowLabel, s.number")
+	List<SeatRow> findAllSeats();
+
+	/** Bookings paid in this period. A payment that was refunded never made its booking PAID, so it isn't counted. */
+	@Query("""
+			select new com.cinema.booking.BookingRepository$Sales(sum(b.total), count(b)) from Booking b
+			where b.status = PAID and b.paidAt >= :from and b.paidAt < :to
+			""")
+	Sales findSales(Instant from, Instant to);
+
+	@Query("""
+			select new com.cinema.booking.BookingRepository$Showing(st.id, m.title, h.name, st.startsAt,
+			    (select count(bs) from Booking b join b.seats bs where b.showtimeId = st.id and b.status = PAID),
+			    (select count(s) from Seat s where s.hallId = h.id))
+			from Showtime st join Movie m on m.id = st.movieId join Hall h on h.id = st.hallId
+			where st.startsAt >= :from and st.startsAt < :to order by st.startsAt, h.name
+			""")
+	List<Showing> findShowings(Instant from, Instant to);
 
 	@Query(SELECT_ROW + "where b.id = :id")
 	BookingRow findRow(Long id);
@@ -102,6 +131,15 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 			where b.id = :id and b.showtimeId = :showtimeId and b.userId = :userId and b.status = HELD
 			""")
 	int cancelHold(Long id, Long showtimeId, Long userId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select b from Booking b where b.userId = :userId and b.status = HELD order by b.id")
+	List<Booking> findLockedHolds(Long userId);
+
+	/** Keeps those that ever opened a Stripe page: a late payment needs its booking to be refunded. */
+	@Modifying
+	@Query("delete from Booking b where b.userId = :userId and b.status = CANCELLED and b.stripeSessionId is null")
+	void deleteNeverPaid(Long userId);
 
 	@Modifying
 	@Query(value = "DELETE FROM booking_seats WHERE booking_id = :bookingId", nativeQuery = true)

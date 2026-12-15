@@ -1,38 +1,57 @@
-import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useOutlet } from 'react-router'
-import { setToken, setUnauthorizedHandler } from './api.js'
-import { Button, ButtonLink } from './components/Button.jsx'
+import { motion } from 'motion/react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutlet } from 'react-router'
+import { setUnauthorizedHandler } from './api.js'
+import Footer from './components/Footer.jsx'
+import Header from './components/Header.jsx'
+import { Skeleton } from './components/Status.jsx'
+import TabBar, { BackToTop } from './components/TabBar.jsx'
+import Toasts from './components/Toasts.jsx'
 import { useUser } from './hooks.js'
-import Admin from './pages/Admin.jsx'
+import Account from './pages/Account.jsx'
 import Bookings from './pages/Bookings.jsx'
 import Checkout from './pages/Checkout.jsx'
+import { ConfirmEmail, ForgotPassword, ResetPassword } from './pages/EmailLinks.jsx'
+import { ErrorBoundary, NotFound } from './pages/Errors.jsx'
 import Events from './pages/Events.jsx'
 import HallRequest from './pages/HallRequest.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
 import Movie from './pages/Movie.jsx'
+import Movies from './pages/Movies.jsx'
 import Seats from './pages/Seats.jsx'
 import Success from './pages/Success.jsx'
+
+// Visitors never need it
+const Admin = lazy(() => import('./pages/admin/Admin.jsx'))
 
 export default function App() {
   return (
     <Routes>
-      <Route element={<Layout />}>
-        <Route index element={<Home />} />
-        <Route path="movies/:movieId" element={<Movie />} />
-        <Route path="movies/:movieId/showtimes/:showtimeId" element={<Seats />} />
-        <Route path="events" element={<Events />} />
-        <Route path="login" element={<Login key="login" />} />
-        <Route path="register" element={<Login key="register" isNew />} />
-        <Route element={<RequireLogin />}>
-          <Route path="checkout/:bookingId" element={<Checkout />} />
-          <Route path="bookings/:bookingId/success" element={<Success />} />
-          <Route path="bookings" element={<Bookings />} />
-          <Route path="private-hire" element={<HallRequest />} />
-          <Route path="admin/:section?" element={<Admin />} />
+      <Route element={<Root />}>
+        <Route element={<Layout />}>
+          <Route index element={<Home />} />
+          <Route path="movies" element={<Movies />} />
+          <Route path="movies/:movieId" element={<Movie />} />
+          <Route path="movies/:movieId/showtimes/:showtimeId" element={<Seats />} />
+          <Route path="events" element={<Events />} />
+          <Route path="login" element={<Login key="login" />} />
+          <Route path="register" element={<Login key="register" isNew />} />
+          <Route path="forgot-password" element={<ForgotPassword />} />
+          <Route path="reset-password" element={<ResetPassword />} />
+          <Route path="confirm-email" element={<ConfirmEmail />} />
+          <Route element={<RequireLogin />}>
+            <Route path="checkout/:bookingId" element={<Checkout />} />
+            <Route path="bookings/:bookingId/success" element={<Success />} />
+            <Route path="bookings" element={<Bookings />} />
+            <Route path="account/:tab?" element={<Account />} />
+            <Route path="private-hire" element={<HallRequest />} />
+          </Route>
+          <Route path="*" element={<NotFound />} />
         </Route>
-        <Route path="*" element={<NotFound />} />
+        <Route element={<RequireLogin />}>
+          <Route path="admin/:section?" element={<Suspense fallback={<Skeleton className="skeleton-hall" />}><Admin /></Suspense>} />
+        </Route>
       </Route>
     </Routes>
   )
@@ -43,11 +62,10 @@ function RequireLogin() {
   return useUser() ? <Outlet /> : <Navigate to="/login" replace state={{ from: location.pathname }} />
 }
 
-function Layout() {
+/** What the website and the admin area share. */
+function Root() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const page = useOutlet()
-  const main = useRef(null)
   const previousPath = useRef(pathname)
 
   useEffect(() => {
@@ -58,70 +76,39 @@ function Layout() {
   useEffect(() => {
     if (previousPath.current === pathname) return
     previousPath.current = pathname
-    main.current.focus({ preventScroll: true })
+    document.getElementById('main')?.focus({ preventScroll: true })
   }, [pathname])
 
   return (
     <>
       <a className="skip-link" href="#main">Skip to content</a>
-      <Header key={pathname} />
-      <main id="main" ref={main} tabIndex={-1}>
-        <AnimatePresence mode="wait" initial={false} onExitComplete={() => window.scrollTo(0, 0)}>
-          {/* The admin tabs change the path too, but stay one page */}
-          <motion.div key={pathname.startsWith('/admin') ? '/admin' : pathname}
-            initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}>
-            {page}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-      <footer className="site-footer">
-        <p className="display">CinemaKo</p>
-        <nav aria-label="Footer">
-          <Link to="/">Films</Link>
-          <Link to="/events">Events</Link>
-          <Link to="/private-hire">Private hire</Link>
-        </nav>
-        <p className="quiet">Posters and film pictures from <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
-      </footer>
+      <ErrorBoundary><Outlet /></ErrorBoundary>
+      <Toasts />
     </>
   )
 }
 
-/** Keyed by path, so the phone menu closes when a link is followed. */
-function Header() {
-  const user = useUser()
-  const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
-
-  function logOut() {
-    setToken(null)
-    navigate('/')
-  }
-
+function Layout() {
+  const { pathname } = useLocation()
+  const page = useOutlet()
+  // The account tabs change the path too, but stay one page
+  const pageKey = pathname.startsWith('/account') ? '/account' : pathname
+  // Before the page's own effects, which may scroll to a #section
+  useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [pageKey])
+  // While choosing seats and paying, the bottom of a phone screen belongs to the booking itself
+  const isBooking = /\/showtimes\/|^\/checkout\//.test(pathname)
   return (
-    <header className={`site-header ${open ? 'is-open' : ''}`} onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}>
-      <Link className="brand display" to="/">Cinema<span>Ko</span></Link>
-      <Button className="menu-button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Menu'}</Button>
-      <nav id="menu" aria-label="Main">
-        <NavLink to="/" end>Films</NavLink>
-        <NavLink to="/events">Events</NavLink>
-        <NavLink to="/private-hire">Private hire</NavLink>
-        {user && <NavLink to="/bookings">My bookings</NavLink>}
-        {user?.isAdmin && <NavLink to="/admin">Admin</NavLink>}
-        {user
-          ? <Button onClick={logOut}>Log out</Button>
-          : <ButtonLink to="/login">Log in</ButtonLink>}
-      </nav>
-    </header>
-  )
-}
-
-function NotFound() {
-  return (
-    <div className="page">
-      <title>Page not found | CinemaKo</title>
-      <h1>This page doesn’t exist</h1>
-      <p><Link to="/">See what’s showing</Link></p>
+    <div className={isBooking ? 'site' : 'site has-tab-bar'}>
+      <Header />
+      <main id="main" tabIndex={-1}>
+        {/* No fade out: a page that is leaving would already read the next address */}
+        <motion.div key={pageKey} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
+          <ErrorBoundary>{page}</ErrorBoundary>
+        </motion.div>
+      </main>
+      <Footer />
+      <BackToTop />
+      {!isBooking && <TabBar />}
     </div>
   )
 }

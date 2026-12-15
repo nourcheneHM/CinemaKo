@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatCountdown, formatDuration, price, stillUrl, toLocalInput, youtubeId } from './format.js'
+import { formatCountdown, formatDuration, matchesTitle, price, stillUrl, toLocalInput, youtubeId } from './format.js'
+import { strength } from './password.js'
 import { curve, facing, seatState, toggleSeat } from './seats.js'
+import { arrange } from './table.js'
 
 test('prices are shown in dinars with three decimals', () => {
   assert.match(price(13.5), /^13,500\s(DT|TND)$/)
@@ -47,4 +49,31 @@ test('my own held seat is mine, someone else’s can’t look selected', () => {
   assert.equal(seatState(seat, [], ['A1']), 'mine')
   assert.equal(seatState(seat, [1], []), 'HELD')
   assert.equal(seatState({ ...seat, status: 'FREE' }, [1], []), 'selected')
+})
+
+test('search finds titles whatever the capitals, accents or word order', () => {
+  const film = { title: 'Le Fabuleux Destin d’Amélie Poulain' }
+  for (const query of ['amelie', 'AMÉLIE', 'poulain destin', ' fabuleux ']) assert.ok(matchesTitle(film, query.trim()), query)
+  assert.ok(!matchesTitle(film, 'amelie 2'))
+})
+
+test('strength: short is never good, longer and more varied is better', () => {
+  assert.equal(strength('Ab1!efghi'), 0)
+  assert.equal(strength('1212121212121212'), 1)
+  assert.equal(strength('abcdefghij'), 1)
+  assert.equal(strength('correct-horse'), 2)
+  assert.equal(strength('battery staple lamp 9'), 4)
+})
+
+test('tables search, sort and page', () => {
+  const rows = [{ n: 10, day: 'Monday' }, { n: 9, day: 'Tuesday' }, { n: null, day: 'Sunday' }]
+  const columns = [{ value: (r) => r.n }, { value: (r) => r.day }]
+  const numbers = (options) => arrange(rows, columns, options).rows.map((r) => r.n)
+  assert.deepEqual(numbers({ sort: { index: 0 } }), [9, 10, null])
+  assert.deepEqual(numbers({ sort: { index: 0, down: true } }), [10, 9, null])
+  assert.deepEqual(numbers({ query: 'DAY 9' }), [9])
+  assert.deepEqual(rows.map((r) => r.n), [10, 9, null]) // the original order is untouched
+  // The last page of a search that became shorter
+  const view = arrange(rows, columns, { page: 7, size: 2 })
+  assert.deepEqual([view.page, view.pages, view.total, view.first, view.rows.length], [1, 2, 3, 2, 1])
 })

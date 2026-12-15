@@ -12,6 +12,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	Optional<User> findByEmail(String email);
 
+	@Query("select u.tokenVersion from User u where u.id = :id")
+	Optional<Integer> findTokenVersion(Long id);
+
 	/** Makes requests of the same user wait for each other until the caller's transaction ends. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select u from User u where u.id = :id")

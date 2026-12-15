@@ -21,6 +21,12 @@ export function formatDuration(minutes) {
 export const formatCountdown = (seconds) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
+const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+/** Whether a film's title contains the words, ignoring capitals and accents. */
+export const matchesTitle = (film, query) => plain(query).split(/\s+/).every((word) => plain(film.title).includes(word))
+
+export const STATUS_NAMES = { HELD: 'Waiting for payment', PAID: 'Paid', CANCELLED: 'Not completed', REFUNDED: 'Refunded' }
+
 /** ISO date to the local value a datetime-local input needs. */
 export function toLocalInput(iso) {
   const date = new Date(iso)

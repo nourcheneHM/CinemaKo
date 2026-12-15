@@ -1,4 +1,5 @@
 import { Button } from './Button.jsx'
+import Icon from './Icon.jsx'
 
 /** Loading and error states for a useFetch result. Shows nothing once there is data. children is the skeleton. */
 export default function Status({ of: { data, error, reload }, loading = 'Loading…', children = <Skeleton lines={3} /> }) {
@@ -14,6 +15,18 @@ export default function Status({ of: { data, error, reload }, loading = 'Loading
 
 export function Skeleton({ className = '', lines = 1 }) {
   return Array.from({ length: lines }, (_, i) => <div key={i} className={`skeleton ${className}`} />)
+}
+
+/** Says why there is nothing here, and what to do about it. */
+export function Empty({ icon, title, action, children }) {
+  return (
+    <div className="empty">
+      <Icon name={icon} />
+      <h2>{title}</h2>
+      {children && <p className="quiet">{children}</p>}
+      {action}
+    </div>
+  )
 }
 
 export function PosterSkeletons() {

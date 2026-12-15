@@ -4,6 +4,7 @@ import { api } from '../api.js'
 import { Backdrop } from '../components/Artwork.jsx'
 import { Showing } from '../components/BookingSummary.jsx'
 import { Button, ButtonLink } from '../components/Button.jsx'
+import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import Countdown from '../components/Countdown.jsx'
 import SeatIcon from '../components/SeatIcon.jsx'
 import SeatMap from '../components/SeatMap.jsx'
@@ -11,6 +12,8 @@ import Status, { Skeleton } from '../components/Status.jsx'
 import Stepper from '../components/Stepper.jsx'
 import { price } from '../format.js'
 import { useAction, useFetch, useSecondsLeft, useUser } from '../hooks.js'
+import { toast } from '../toast.js'
+import { NotFound } from './Errors.jsx'
 import { isWeakDevice, MAX_SEATS, seatLabel, toggleSeat, TYPE_NAMES } from '../seats.js'
 
 // three.js is large, so it only loads when someone opens the 3D view
@@ -44,6 +47,7 @@ export default function Seats() {
     try {
       await api(`/showtimes/${showtimeId}/holds`, { method: 'POST', body: { seatIds } })
       setSelectedIds([])
+      toast('Your seats are held for 10 minutes.')
       bookings.reload()
     } finally {
       seatMap.reload()
@@ -52,11 +56,13 @@ export default function Seats() {
   const release = useAction(async (seatIds) => {
     await api(`/showtimes/${showtimeId}/holds/${hold.id}`, { method: 'DELETE' })
     setSelectedIds(seatIds)
+    toast('Your hold is released. Change your seats and hold them again.')
     bookings.reload()
     seatMap.reload()
   })
 
   const showtime = showtimes.data?.find((s) => s.id === Number(showtimeId))
+  if ([movie, seatMap].some(({ error }) => [400, 404].includes(error?.status))) return <NotFound what="showing" />
   if (!movie.data) return <div className="page"><Status of={movie} /></div>
   if (!seatMap.data) return <div className="page"><Status of={seatMap} loading="Loading the hall…"><Skeleton className="skeleton-hall" /></Status></div>
   if (showtimes.data && !showtime) {
@@ -116,6 +122,7 @@ export default function Seats() {
     <div className="booking">
       <title>{`Choose seats for ${movie.data.title} | CinemaKo`}</title>
       <Backdrop movie={movie.data} className="is-blurred booking-backdrop" />
+      <Breadcrumbs trail={[['Home', '/'], ['Movies', '/movies'], [movie.data.title, `/movies/${movieId}`]]} page="Choose seats" />
       <Stepper current={1} links={[`/movies/${movieId}`]} />
       <header className="booking-head">
         <h1>Choose your seats</h1>

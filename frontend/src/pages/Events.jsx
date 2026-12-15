@@ -1,5 +1,6 @@
-import { Link } from 'react-router'
-import Status from '../components/Status.jsx'
+import Breadcrumbs from '../components/Breadcrumbs.jsx'
+import { ButtonLink } from '../components/Button.jsx'
+import Status, { Empty, Skeleton } from '../components/Status.jsx'
 import { formatDay, formatTime } from '../format.js'
 import { useFetch } from '../hooks.js'
 
@@ -10,10 +11,13 @@ export default function Events() {
   return (
     <div className="page">
       <title>Events | CinemaKo</title>
+      <Breadcrumbs page="Events" />
       <h1 className="display">Events</h1>
-      <Status of={events} />
+      <Status of={events} loading="Loading the events…"><Skeleton className="skeleton-booking" lines={3} /></Status>
       {events.data?.length === 0 && (
-        <p>Nothing planned right now. You can <Link to="/private-hire">hire a hall</Link> for an event of your own.</p>
+        <Empty icon="calendar" title="Nothing planned right now" action={<ButtonLink className="primary" to="/private-hire">Hire a hall</ButtonLink>}>
+          You could be next: hire a hall for an event of your own.
+        </Empty>
       )}
       <ul className="events">
         {events.data?.map((event) => (

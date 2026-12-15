@@ -5,12 +5,14 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+import com.cinema.auth.AccountDeleted;
 import com.cinema.auth.UserRepository;
 import com.cinema.booking.Booking.BookedSeat;
 import com.cinema.catalog.SeatRepository;
 import com.cinema.catalog.ShowtimeRepository;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -82,6 +84,16 @@ class HoldService {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
 		bookings.freeSeats(bookingId);
+	}
+
+	/** Seats they hadn't paid for are free again. If a payment is still under way, the webhook refunds it. */
+	@EventListener
+	void accountDeleted(AccountDeleted event) {
+		for (var booking : bookings.findLockedHolds(event.userId())) {
+			booking.setStatus(Booking.Status.CANCELLED);
+			bookings.freeSeats(booking.getId());
+		}
+		bookings.deleteNeverPaid(event.userId());
 	}
 
 	@Scheduled(fixedDelay = 1, timeUnit = TimeUnit.MINUTES)

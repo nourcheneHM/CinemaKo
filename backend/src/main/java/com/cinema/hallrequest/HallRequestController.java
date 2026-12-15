@@ -3,6 +3,7 @@ package com.cinema.hallrequest;
 import java.time.Instant;
 import java.util.List;
 
+import com.cinema.auth.AccountDeleted;
 import com.cinema.catalog.HallRepository;
 import com.cinema.catalog.ShowtimeRepository;
 import com.cinema.hallrequest.HallRequestEmails.HallRequestEvent;
@@ -15,6 +16,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -87,6 +89,13 @@ class HallRequestController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void reject(@PathVariable Long id) {
 		decide(id, HallRequest.Status.REJECTED);
+	}
+
+	/** An approved request stays, because it keeps the hall reserved, but without the message. */
+	@EventListener
+	void accountDeleted(AccountDeleted event) {
+		requests.deleteUnapproved(event.userId());
+		requests.clearMessages(event.userId());
 	}
 
 	private void decide(Long id, HallRequest.Status status) {

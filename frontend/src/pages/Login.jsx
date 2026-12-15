@@ -3,7 +3,9 @@ import { api, setToken } from '../api.js'
 import { Poster } from '../components/Artwork.jsx'
 import { Button } from '../components/Button.jsx'
 import Field from '../components/Field.jsx'
+import NewPassword from '../components/NewPassword.jsx'
 import { useAction, useFetch, useUser } from '../hooks.js'
+import { toast } from '../toast.js'
 
 /** Decoration behind the form. */
 function PosterWall() {
@@ -17,6 +19,7 @@ export default function Login({ isNew = false }) {
   const submit = useAction(async (form) => {
     const body = { email: form.get('email'), password: form.get('password') }
     setToken((await api(isNew ? '/auth/register' : '/auth/login', { method: 'POST', body })).token)
+    toast(isNew ? 'Welcome to CinemaKo. Your account is ready.' : 'You’re logged in.')
   })
 
   // Back to where they were, with the seats they had chosen
@@ -31,11 +34,12 @@ export default function Login({ isNew = false }) {
       {state?.expired && <p className="notice" role="status">Your login has ended. Log in again to continue.</p>}
       <form onSubmit={(event) => { event.preventDefault(); submit.run(new FormData(event.target)) }}>
         <Field label="Email" name="email" type="email" autoComplete="email" maxLength={254} required />
-        <Field label="Password" name="password" type="password" autoComplete={isNew ? 'new-password' : 'current-password'}
-          minLength={isNew ? 8 : undefined} maxLength={72} hint={isNew && 'At least 8 characters'} required />
+        {isNew ? <NewPassword label="Password" name="password" confirm={false} />
+          : <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={72} required />}
         {submit.error && <p className="notice error" role="alert">{submit.error}</p>}
         <Button type="submit" className="primary" disabled={submit.busy}>{isNew ? 'Create account' : 'Log in'}</Button>
       </form>
+      {!isNew && <p><Link to="/forgot-password">Forgot your password?</Link></p>}
       <p>
         {isNew
           ? <>Already have an account? <Link to="/login" state={state}>Log in</Link></>

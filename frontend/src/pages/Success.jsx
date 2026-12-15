@@ -1,10 +1,12 @@
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import Status from '../components/Status.jsx'
 import Stepper from '../components/Stepper.jsx'
 import Ticket from '../components/Ticket.jsx'
 import { useFetch, useSecondsLeft } from '../hooks.js'
+import { NotFound } from './Errors.jsx'
 
 /** Stripe sends people here, but only the webhook marks a booking as paid, so wait for that. */
 export default function Success() {
@@ -19,12 +21,13 @@ export default function Success() {
   if (settled && waiting) setWaiting(false)
 
   if (!bookings.data) return <div className="page"><Status of={bookings} loading="Checking your payment…" /></div>
-  if (!booking) return <div className="page"><h1>Booking not found</h1><p><Link to="/bookings">Go to my bookings</Link></p></div>
+  if (!booking) return <NotFound what="booking" />
 
   if (booking.status === 'PAID') {
     return (
       <div className="page">
         <title>Your ticket | CinemaKo</title>
+        <Breadcrumbs trail={[['Home', '/'], ['My bookings', '/bookings']]} page="Your ticket" />
         <Stepper current={3} />
         <h1 role="status">You’re booked</h1>
         <motion.div initial={{ opacity: 0, y: 48 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 18 }}>

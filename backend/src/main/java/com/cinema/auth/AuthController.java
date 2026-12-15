@@ -1,6 +1,5 @@
 package com.cinema.auth;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
@@ -34,10 +33,20 @@ class AuthController {
 	private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(60);
 
 	record RegisterRequest(@NotBlank @Email @Size(max = 254) String email,
-			@NotBlank @Size(min = 8, max = 72) String password) {
+			@NotBlank @Size(max = 72) String password) {
 	}
 
 	record LoginRequest(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 72) String password) {
+	}
+
+	record ForgotPasswordRequest(@NotBlank @Email @Size(max = 254) String email) {
+	}
+
+	record ResetPasswordRequest(@NotBlank @Size(max = 100) String token, @NotBlank @Size(max = 72) String newPassword,
+			@NotBlank @Size(max = 72) String confirmPassword) {
+	}
+
+	record ConfirmEmailRequest(@NotBlank @Size(max = 100) String token) {
 	}
 
 	record TokenResponse(String token) {
@@ -47,15 +56,22 @@ class AuthController {
 	private final PasswordEncoder passwordEncoder;
 	private final JwtEncoder jwtEncoder;
 	private final AuthRateLimiter rateLimiter;
+	private final PasswordRules passwordRules;
+	private final AccountService accounts;
+	private final AccountEmails emails;
 	private final ApplicationEventPublisher events;
 	private final String dummyHash;
 
 	AuthController(UserRepository users, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
-			AuthRateLimiter rateLimiter, ApplicationEventPublisher events) {
+			AuthRateLimiter rateLimiter, PasswordRules passwordRules, AccountService accounts, AccountEmails emails,
+			ApplicationEventPublisher events) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtEncoder = jwtEncoder;
 		this.rateLimiter = rateLimiter;
+		this.passwordRules = passwordRules;
+		this.accounts = accounts;
+		this.emails = emails;
 		this.events = events;
 		this.dummyHash = passwordEncoder.encode("no such user");
 	}
@@ -64,10 +80,7 @@ class AuthController {
 	@ResponseStatus(HttpStatus.CREATED)
 	TokenResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
 		limitRate("register", http);
-		// BCrypt's limit is 72 bytes, and @Size counts characters
-		if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long");
-		}
+		passwordRules.check(request.password());
 		var user = new User(normalize(request.email()), passwordEncoder.encode(request.password()), User.Role.CUSTOMER);
 		try {
 			users.saveAndFlush(user);
@@ -75,7 +88,7 @@ class AuthController {
 		catch (DataIntegrityViolationException e) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
 		}
-		events.publishEvent(new WelcomeEmail.Registered(normalize(request.email())));
+		emails.welcome(user.getEmail());
 		return issueToken(user);
 	}
 
@@ -91,9 +104,38 @@ class AuthController {
 		return issueToken(user);
 	}
 
+	/** Always the same answer, so it doesn't reveal which emails exist. */
+	@PostMapping("/forgot-password")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest http) {
+		limitRate("forgot-password", http);
+		events.publishEvent(new AccountService.ResetRequested(normalize(request.email())));
+	}
+
+	@PostMapping("/reset-password")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void resetPassword(@Valid @RequestBody ResetPasswordRequest request, HttpServletRequest http) {
+		limitRate("reset-password", http);
+		requireSame(request.newPassword(), request.confirmPassword());
+		accounts.resetPassword(request.token(), request.newPassword());
+	}
+
+	@PostMapping("/confirm-email")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void confirmEmail(@Valid @RequestBody ConfirmEmailRequest request, HttpServletRequest http) {
+		limitRate("confirm-email", http);
+		accounts.confirmEmail(request.token());
+	}
+
+	static void requireSame(String password, String confirmation) {
+		if (!password.equals(confirmation)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The two new passwords aren't the same");
+		}
+	}
+
 	private void limitRate(String action, HttpServletRequest http) {
 		if (!rateLimiter.tryAcquire(action, http.getRemoteAddr())) {
-			throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts, try again in a minute");
+			throw AuthRateLimiter.tooManyAttempts();
 		}
 	}
 
@@ -102,6 +144,7 @@ class AuthController {
 		var claims = JwtClaimsSet.builder()
 			.subject(user.getId().toString())
 			.claim("role", user.getRole().name())
+			.claim(SecurityConfig.VERSION_CLAIM, user.getTokenVersion())
 			.issuedAt(now)
 			.expiresAt(now.plus(TOKEN_LIFETIME))
 			.build();
@@ -109,7 +152,7 @@ class AuthController {
 		return new TokenResponse(jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue());
 	}
 
-	private static String normalize(String email) {
+	static String normalize(String email) {
 		return email.toLowerCase(Locale.ROOT);
 	}
 

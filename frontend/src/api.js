@@ -1,4 +1,5 @@
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
+// Empty means the same address as the website: Vite passes /api on to the backend (vite.config.js)
+export const API_URL = import.meta.env.VITE_API_URL ?? ''
 const KEY = 'token'
 
 let token = sessionStorage.getItem(KEY)
@@ -32,7 +33,8 @@ export class ApiError extends Error {
 
 /** Returns parsed JSON, a Blob for images, or null when there is no body. Throws ApiError with a readable message. */
 export async function api(path, { method = 'GET', body } = {}) {
-  const sentToken = token
+  // An ended login must not stop someone from logging in again
+  const sentToken = path.startsWith('/auth/') ? null : token
   const headers = {}
   if (sentToken) headers.Authorization = `Bearer ${sentToken}`
   if (body) headers['Content-Type'] = 'application/json'

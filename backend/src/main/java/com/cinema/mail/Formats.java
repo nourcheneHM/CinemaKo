@@ -12,7 +12,7 @@ import java.util.Locale;
 public final class Formats {
 
 	// The cinema's own time, wherever the server runs
-	private static final ZoneId ZONE = ZoneId.of("Africa/Tunis");
+	public static final ZoneId ZONE = ZoneId.of("Africa/Tunis");
 	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH).withZone(ZONE);
 	private static final DateTimeFormatter DAY_AND_TIME = DateTimeFormatter
 		.ofPattern("EEEE d MMMM 'at' HH:mm", Locale.ENGLISH).withZone(ZONE);

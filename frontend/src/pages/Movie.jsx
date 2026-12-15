@@ -2,18 +2,21 @@ import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Backdrop, Poster } from '../components/Artwork.jsx'
-import { Button } from '../components/Button.jsx'
+import Breadcrumbs from '../components/Breadcrumbs.jsx'
+import { Button, ButtonLink } from '../components/Button.jsx'
 import DateStrip from '../components/DateStrip.jsx'
-import Status, { Skeleton } from '../components/Status.jsx'
+import Status, { Empty, Skeleton } from '../components/Status.jsx'
 import { TrailerButton } from '../components/Trailer.jsx'
 import { formatDate, formatDuration, formatTime, groupByDay, price } from '../format.js'
 import { useFetch } from '../hooks.js'
+import { NotFound } from './Errors.jsx'
 
 export default function Movie() {
   const { movieId } = useParams()
   const movie = useFetch(`/movies/${movieId}`)
   const showtimes = useFetch(`/movies/${movieId}/showtimes`)
   const [chosenDay, setDay] = useState(null)
+  if ([400, 404].includes(movie.error?.status)) return <NotFound what="film" />
   if (!movie.data) {
     return movie.error ? <div className="page"><Status of={movie} /></div> : <Skeleton className="skeleton-hero" />
   }
@@ -29,6 +32,7 @@ export default function Movie() {
       <section className="film-hero">
         <Backdrop movie={film} className="is-blurred" />
         <div className="film-hero-content">
+          <Breadcrumbs trail={[['Home', '/'], ['Movies', '/movies']]} page={film.title} />
           <Poster movie={film} />
           <div className="film-hero-text">
             <h1 className="display">{film.title}</h1>
@@ -51,10 +55,10 @@ export default function Movie() {
           </div>
           <Status of={showtimes}><Skeleton lines={2} className="skeleton-row" /></Status>
           {showtimes.data?.length === 0 && (
-            <p>
-              {film.releaseDate ? `In our halls from ${formatDate(film.releaseDate)}. Booking opens soon.` : 'No showings planned yet.'}
-              {' '}<Link to="/">See what’s on now</Link>
-            </p>
+            <Empty icon="clock" title={film.releaseDate ? `In our halls from ${formatDate(film.releaseDate)}` : 'No showings planned yet'}
+              action={<ButtonLink to="/movies">See what’s on now</ButtonLink>}>
+              Booking opens as soon as the showtimes are set.
+            </Empty>
           )}
           {halls.map(([hall, list]) => (
             <section key={hall} className="hall-times" aria-label={`${hall}, ${day}`}>

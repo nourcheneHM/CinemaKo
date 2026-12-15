@@ -1,0 +1,4 @@
+// Placeholders: replace them with the cinema's real details before the site goes online
+export const CONTACT = { phone: '+216 00 000 000', email: 'hello@cinemako.example', address: ['1 Example Street', '1000 Tunis'] }
+export const HOURS = [['Monday to Friday', '13:00 to 23:30'], ['Saturday and Sunday', '11:00 to 00:30']]
+export const SOCIAL = [['Instagram', 'https://www.instagram.com/'], ['Facebook', 'https://www.facebook.com/'], ['YouTube', 'https://www.youtube.com/']]

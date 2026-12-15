@@ -25,6 +25,14 @@ interface HallRequestRepository extends JpaRepository<HallRequest, Long> {
 	@Query(SELECT_DTO + "where r.id = :id")
 	HallRequestDto findDto(Long id);
 
+	@Modifying
+	@Query("delete from HallRequest r where r.userId = :userId and r.status <> APPROVED")
+	void deleteUnapproved(Long userId);
+
+	@Modifying
+	@Query("update HallRequest r set r.message = null where r.userId = :userId")
+	void clearMessages(Long userId);
+
 	/** Only a pending request can be decided, so two admins can't overwrite each other. */
 	@Modifying
 	@Query("update HallRequest r set r.status = :status where r.id = :id and r.status = PENDING")

@@ -17,6 +17,9 @@ import org.thymeleaf.context.Context;
 @Component
 public class Mailer {
 
+	/** Ends the address of a deleted account. Nothing is sent to it. */
+	public static final String NO_MAILBOX = "@deleted.invalid";
+
 	private final JavaMailSender sender;
 	private final TemplateEngine templates;
 	private final String from;
@@ -31,6 +34,9 @@ public class Mailer {
 	// shortcut: waiting emails live in memory and are lost if the app stops; store them in a table if that matters
 	@Retryable(includes = MailException.class, maxRetries = 3, delay = 2, multiplier = 5, timeUnit = TimeUnit.SECONDS)
 	public void send(Email email) throws MessagingException {
+		if (email.to().endsWith(NO_MAILBOX)) {
+			return;
+		}
 		var context = new Context();
 		context.setVariable("email", email);
 

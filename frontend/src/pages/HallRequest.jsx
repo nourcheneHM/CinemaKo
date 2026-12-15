@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api.js'
 import { Button } from '../components/Button.jsx'
+import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import Field from '../components/Field.jsx'
 import Status from '../components/Status.jsx'
 import { toLocalInput } from '../format.js'
@@ -37,6 +38,7 @@ export default function HallRequest() {
     <div className="page split">
       <title>Private hire | CinemaKo</title>
       <div className="split-intro">
+        <Breadcrumbs page="Private hire" />
         <h1 className="display">The whole hall, just for you</h1>
         <p>For birthdays, premieres or talks. Tell us when, and how many people are coming. We check the hall and answer by email.</p>
         <dl className="hall-facts">
