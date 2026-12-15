@@ -43,7 +43,9 @@ class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
-				.requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/showtimes/**", "/api/events/**").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/showtimes/**", "/api/events/**", "/api/halls").permitAll()
+				// Stripe has no login; the webhook checks its signature instead
+				.requestMatchers(HttpMethod.POST, "/api/stripe/webhook").permitAll()
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter())))
@@ -60,9 +62,9 @@ class SecurityConfig {
 	}
 
 	@Bean
-	CorsConfigurationSource corsConfigurationSource() {
+	CorsConfigurationSource corsConfigurationSource(@Value("${app.frontend-url}") String frontendUrl) {
 		var config = new CorsConfiguration();
-		config.setAllowedOrigins(List.of("http://localhost:5173"));
+		config.setAllowedOrigins(List.of(frontendUrl));
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
 		config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
 		var source = new UrlBasedCorsConfigurationSource();

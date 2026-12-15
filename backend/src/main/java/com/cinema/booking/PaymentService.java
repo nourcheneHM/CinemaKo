@@ -1,0 +1,86 @@
+package com.cinema.booking;
+
+import java.time.Duration;
+import java.time.Instant;
+
+import com.cinema.booking.Booking.Status;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+@Transactional
+class PaymentService {
+
+	private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
+
+	// Stripe refuses less than 30 minutes, counted when the request reaches it, hence the extra seconds.
+	// The hold must outlast the session.
+	private static final Duration SESSION = Duration.ofMinutes(30).plusSeconds(30);
+	private static final Duration CHECKOUT_HOLD = Duration.ofMinutes(31);
+
+	private final BookingRepository bookings;
+	private final StripeGateway stripe;
+
+	PaymentService(BookingRepository bookings, StripeGateway stripe) {
+		this.bookings = bookings;
+		this.stripe = stripe;
+	}
+
+	/** Returns the URL of the payment page. */
+	// shortcut: the booking row and a database connection stay locked during the Stripe call;
+	// split it into two transactions if many people check out at once
+	String startCheckout(Long bookingId, Long userId) {
+		var booking = bookings.findLockedById(bookingId)
+			.filter(found -> found.getUserId().equals(userId))
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		Instant now = Instant.now();
+		if (booking.getStatus() != Status.HELD || !booking.getHoldExpiresAt().isAfter(now)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "This hold has expired or is already paid");
+		}
+		// One session per booking, so it can't be paid twice
+		if (booking.getStripeSessionId() != null) {
+			String url = stripe.findOpenUrl(bookingId, booking.getStripeSessionId());
+			if (url == null) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "This payment is already finished");
+			}
+			return url;
+		}
+		var session = stripe.createSession(bookingId, bookings.findRow(bookingId).movieTitle(),
+				bookings.findSeats(bookingId), now.plus(SESSION));
+		booking.startCheckout(session.id(), now.plus(CHECKOUT_HOLD));
+		return session.url();
+	}
+
+	/** Safe to call again for the same session: the row lock and the status decide. */
+	void paymentCompleted(Long bookingId, String sessionId, String paymentIntentId) {
+		var booking = bookings.findLockedById(bookingId).orElse(null);
+		if (booking == null || !sessionId.equals(booking.getStripeSessionId())) {
+			log.warn("Ignoring payment for session {}: it doesn't belong to booking {}", sessionId, bookingId);
+			return;
+		}
+		switch (booking.getStatus()) {
+			case HELD -> booking.setStatus(Status.PAID);
+			case CANCELLED -> {
+				// The hold ended and its seats were freed. If the refund fails, Stripe sends the event again.
+				stripe.refund(bookingId, paymentIntentId);
+				booking.setStatus(Status.REFUNDED);
+			}
+			case PAID, REFUNDED -> log.info("Booking {} was already handled", bookingId);
+		}
+	}
+
+	void sessionExpired(Long bookingId, String sessionId) {
+		bookings.findLockedById(bookingId)
+			.filter(booking -> booking.getStatus() == Status.HELD && sessionId.equals(booking.getStripeSessionId()))
+			.ifPresent(booking -> {
+				booking.setStatus(Status.CANCELLED);
+				bookings.freeSeats(bookingId);
+			});
+	}
+
+}

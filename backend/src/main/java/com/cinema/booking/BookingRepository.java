@@ -1,0 +1,97 @@
+package com.cinema.booking;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import com.cinema.catalog.SeatType;
+import jakarta.persistence.LockModeType;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+
+interface BookingRepository extends JpaRepository<Booking, Long> {
+
+	record TakenSeat(Long seatId, Booking.Status status) {
+	}
+
+	record BookingRow(Long id, String movieTitle, String hallName, Instant startsAt, Booking.Status status,
+			BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt) {
+	}
+
+	record SeatRow(Long bookingId, String rowLabel, int number, SeatType type, BigDecimal price) {
+	}
+
+	String SELECT_ROW = """
+			select new com.cinema.booking.BookingRepository$BookingRow(
+			    b.id, m.title, h.name, st.startsAt, b.status, b.total, b.holdExpiresAt, b.ticketUsedAt)
+			from Booking b join Showtime st on st.id = b.showtimeId
+			join Movie m on m.id = st.movieId join Hall h on h.id = st.hallId
+			""";
+
+	String SELECT_SEATS = """
+			select new com.cinema.booking.BookingRepository$SeatRow(b.id, s.rowLabel, s.number, s.type, bs.price)
+			from Booking b join b.seats bs join Seat s on s.id = bs.seatId
+			""";
+
+	@Query(SELECT_ROW + "where b.userId = :userId order by b.id desc")
+	List<BookingRow> findRowsByUser(Long userId);
+
+	@Query(SELECT_SEATS + "where b.userId = :userId order by s.rowLabel, s.number")
+	List<SeatRow> findSeatsByUser(Long userId);
+
+	@Query(SELECT_ROW + "where b.id = :id")
+	BookingRow findRow(Long id);
+
+	@Query(SELECT_SEATS + "where b.id = :id order by s.rowLabel, s.number")
+	List<SeatRow> findSeats(Long id);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select b from Booking b where b.id = :id")
+	Optional<Booking> findLockedById(Long id);
+
+	/** Seats this user holds or has paid for. Cancelled and refunded bookings have no seat rows. */
+	@Query("select count(s) from Booking b join b.seats s where b.userId = :userId and b.showtimeId = :showtimeId")
+	long countSeats(Long userId, Long showtimeId);
+
+	/** Returns 1 for the first scan and 0 for any later one, even when two arrive together. */
+	@Modifying
+	@Query("update Booking b set b.ticketUsedAt = :now where b.id = :id and b.status = PAID and b.ticketUsedAt is null")
+	int useTicket(Long id, Instant now);
+
+	@Query("""
+			select new com.cinema.booking.BookingRepository$TakenSeat(s.seatId, b.status)
+			from Booking b join b.seats s
+			where b.showtimeId = :showtimeId and (b.status <> HELD or b.holdExpiresAt > :now)
+			""")
+	List<TakenSeat> findTakenSeats(Long showtimeId, Instant now);
+
+	/** Cancels expired holds and frees their seats. Locks in id order, so concurrent calls don't deadlock. */
+	@Modifying
+	@Query(value = """
+			WITH expired AS (
+			    SELECT id FROM bookings
+			    WHERE status = 'HELD' AND hold_expires_at <= :now
+			    ORDER BY id FOR UPDATE
+			), cancelled AS (
+			    UPDATE bookings SET status = 'CANCELLED' WHERE id IN (SELECT id FROM expired)
+			)
+			DELETE FROM booking_seats WHERE booking_id IN (SELECT id FROM expired)
+			""", nativeQuery = true)
+	void releaseExpired(Instant now);
+
+	@Modifying
+	@Query("""
+			update Booking b set b.status = CANCELLED
+			where b.id = :id and b.showtimeId = :showtimeId and b.userId = :userId and b.status = HELD
+			""")
+	int cancelHold(Long id, Long showtimeId, Long userId);
+
+	@Modifying
+	@Query(value = "DELETE FROM booking_seats WHERE booking_id = :bookingId", nativeQuery = true)
+	void freeSeats(Long bookingId);
+
+}

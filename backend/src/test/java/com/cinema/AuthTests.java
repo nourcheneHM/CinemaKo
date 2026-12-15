@@ -46,7 +46,7 @@ class AuthTests {
 	@Autowired JwtDecoder jwtDecoder;
 
 	@Test
-	void registerCreatesCustomerWithBcryptHashAndFifteenMinuteToken() throws Exception {
+	void registerCreatesCustomerWithBcryptHashAndOneHourToken() throws Exception {
 		String token = token(register("New@Test.local", PASSWORD).andExpect(status().isCreated()));
 
 		User user = users.findByEmail("new@test.local").orElseThrow();
@@ -55,7 +55,7 @@ class AuthTests {
 
 		var jwt = jwtDecoder.decode(token);
 		assertThat(jwt.getSubject()).isEqualTo(user.getId().toString());
-		assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofMinutes(15));
+		assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofMinutes(60));
 	}
 
 	@Test
@@ -98,7 +98,6 @@ class AuthTests {
 		login("nobody@test.local", PASSWORD, "10.0.0.3").andExpect(status().isUnauthorized());
 	}
 
-	// No admin endpoint exists yet, so 404 means the request got past security
 	@Test
 	void adminRoutesNeedAdminRole() throws Exception {
 		mvc.perform(get("/api/admin/movies")).andExpect(status().isUnauthorized());
@@ -109,14 +108,14 @@ class AuthTests {
 
 		users.saveAndFlush(new User("boss@test.local", passwordEncoder.encode(PASSWORD), User.Role.ADMIN));
 		String admin = token(login("boss@test.local", PASSWORD, "10.0.0.4"));
-		mvc.perform(withToken(get("/api/admin/movies"), admin)).andExpect(status().isNotFound());
+		mvc.perform(withToken(get("/api/admin/movies"), admin)).andExpect(status().isOk());
 	}
 
 	@Test
 	void expiredTokenIsRejected() throws Exception {
 		Instant now = Instant.now();
 		var claims = JwtClaimsSet.builder().subject("1").claim("role", "ADMIN")
-			.issuedAt(now.minusSeconds(1200)).expiresAt(now.minusSeconds(300)).build();
+			.issuedAt(now.minusSeconds(3900)).expiresAt(now.minusSeconds(300)).build();
 		String expired = jwtEncoder
 			.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
 		mvc.perform(withToken(get("/api/admin/movies"), expired)).andExpect(status().isUnauthorized());

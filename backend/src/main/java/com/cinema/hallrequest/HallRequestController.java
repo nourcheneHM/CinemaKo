@@ -1,0 +1,94 @@
+package com.cinema.hallrequest;
+
+import java.time.Instant;
+import java.util.List;
+
+import com.cinema.catalog.HallRepository;
+import com.cinema.catalog.ShowtimeRepository;
+import com.cinema.hallrequest.HallRequestRepository.HallRequestDto;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api")
+@Transactional
+class HallRequestController {
+
+	record CreateRequest(@NotNull Long hallId, @NotNull @Future Instant startsAt, @NotNull Instant endsAt,
+			@Min(1) @Max(1000) int guestCount, @Size(max = 2000) String message) {
+	}
+
+	record CreatedDto(Long id, HallRequest.Status status) {
+	}
+
+	private final HallRequestRepository requests;
+	private final HallRepository halls;
+	private final ShowtimeRepository showtimes;
+
+	HallRequestController(HallRequestRepository requests, HallRepository halls, ShowtimeRepository showtimes) {
+		this.requests = requests;
+		this.halls = halls;
+		this.showtimes = showtimes;
+	}
+
+	@PostMapping("/hall-requests")
+	@ResponseStatus(HttpStatus.CREATED)
+	CreatedDto create(@Valid @RequestBody CreateRequest request, @AuthenticationPrincipal Jwt jwt) {
+		if (!request.endsAt().isAfter(request.startsAt())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The end must be after the start");
+		}
+		if (!halls.existsById(request.hallId())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown hall");
+		}
+		var saved = requests.save(new HallRequest(Long.valueOf(jwt.getSubject()), request.hallId(), request.startsAt(),
+				request.endsAt(), request.guestCount(), request.message()));
+		return new CreatedDto(saved.getId(), HallRequest.Status.PENDING);
+	}
+
+	@GetMapping("/admin/hall-requests")
+	List<HallRequestDto> list() {
+		return requests.findAllDtos();
+	}
+
+	@PostMapping("/admin/hall-requests/{id}/approve")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void approve(@PathVariable Long id) {
+		showtimes.lockSchedule();
+		decide(id, HallRequest.Status.APPROVED);
+		if (requests.hasOverlap(id)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "The hall is already in use at that time");
+		}
+	}
+
+	@PostMapping("/admin/hall-requests/{id}/reject")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void reject(@PathVariable Long id) {
+		decide(id, HallRequest.Status.REJECTED);
+	}
+
+	private void decide(Long id, HallRequest.Status status) {
+		if (requests.decide(id, status) == 0) {
+			throw requests.existsById(id)
+					? new ResponseStatusException(HttpStatus.CONFLICT, "This request was already decided")
+					: new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+	}
+
+}

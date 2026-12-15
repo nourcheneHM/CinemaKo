@@ -30,7 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/auth")
 class AuthController {
 
-	private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(15);
+	private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(60);
 
 	record RegisterRequest(@NotBlank @Email @Size(max = 254) String email,
 			@NotBlank @Size(min = 8, max = 72) String password) {
