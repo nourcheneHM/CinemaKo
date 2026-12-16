@@ -6,7 +6,7 @@ A cinema website: browse films, choose seats on a map or in a 3D hall, pay, and 
 
 Built with Java 25 and Spring Boot 4.1, React with Vite and React Three Fiber, and PostgreSQL 17.
 
-![Home page](docs/screenshots/home.jpg)
+![A 20-second tour: trailers, the view from a seat, the 3D hall, a foil ticket, the calendar, Arabic, a phone and the analytics](demo/cinemako.gif)
 
 ## Features
 
@@ -46,7 +46,24 @@ Built with Java 25 and Spring Boot 4.1, React with Vite and React Three Fiber, a
 - Light and dark theme
 - Made for phones too: it can be installed like an app, and tickets open without a connection
 
+## Video tour
+
+Watch the [highlights](demo/cinemako-highlights.mp4) (about 2 minutes) or the [full tour](demo/cinemako-full.mp4) (12 minutes and 23 seconds). Both have captions but no sound. The times below are for the full tour.
+
+| Time | Chapter | What you see |
+| --- | --- | --- |
+| 0:00 | The public site | Intro 0:02, trailers 0:06, posters by day 0:38, search 0:54, moods 1:04, film page with reviews 1:19, events 1:30, private hire 1:39, questions 1:56, footer 2:03, 404 page 2:08 |
+| 2:11 | Your account | Register 2:14, show the password 2:26, confirm the email 2:33, forgotten password 2:44, profile and security 3:16, log out 3:37 |
+| 3:44 | Booking a seat | View from a seat 3:47, live seats 3:59, best available 4:10, couple and wheelchair seats 4:15, 3D hall 4:24, snacks and a free one 4:58, promo code and gift card 5:13, Stripe 5:26, foil ticket 5:42, email with invoice and calendar file 5:52, waitlist 6:05 |
+| 6:11 | The member area | My week 6:14, month view 6:24, "You're free" 6:31, calendar link 6:36, tickets 6:43, watchlist 6:51, films seen and the year 7:03, rewards 7:15, private hires 7:24, reminder email 7:29 |
+| 7:35 | Languages and themes | French 7:37, English 7:44, Arabic 7:48, light and dark 7:55 |
+| 8:27 | On a phone | Drawer 8:38, tab bar 8:44, seats 8:49, installing the app 8:58, ticket without a connection 9:02 |
+| 9:10 | Running the cinema | Dashboard 9:13, films 9:19, showtimes 9:49, events 10:08, schedule 10:18, hall requests 10:37, reviews 10:52, promo codes 10:59, staff 11:17, analytics 11:29 |
+| 11:49 | At the door | Ticket scan 11:54, second scan refused 11:59, snack pickup 12:03, other pages refused 12:15 |
+
 ## Screenshots
+
+![Home page](docs/screenshots/home.jpg)
 
 | Seats in 2D | Seats in 3D |
 | --- | --- |
