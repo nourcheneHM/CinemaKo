@@ -1,14 +1,15 @@
+import { t } from 'i18next'
 import { Button } from './Button.jsx'
 import Icon from './Icon.jsx'
 
 /** Loading and error states for a useFetch result. Shows nothing once there is data. children is the skeleton. */
-export default function Status({ of: { data, error, reload }, loading = 'Loading…', children = <Skeleton lines={3} /> }) {
+export default function Status({ of: { data, error, reload }, loading = t('Loading…'), children = <Skeleton lines={3} /> }) {
   if (data !== undefined) return null
   if (!error) return <div role="status"><span className="sr-only">{loading}</span>{children}</div>
   return (
     <div className="notice error" role="alert">
       <p>{error.message}</p>
-      <Button onClick={reload}>Try again</Button>
+      <Button onClick={reload}>{t('Try again')}</Button>
     </div>
   )
 }

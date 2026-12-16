@@ -1,3 +1,5 @@
+import { t } from 'i18next'
+import { mark } from './i18n.js'
 import { monday } from './schedule.js'
 
 // Pure helpers for the member area. Showings come from /me/diary, newest first.
@@ -34,9 +36,9 @@ export function startsIn(seconds) {
   const minutes = Math.floor(seconds / 60)
   const hours = Math.floor(minutes / 60)
   const days = Math.floor(hours / 24)
-  if (days) return `Starts in ${days}d ${hours % 24}h`
-  if (hours) return `Starts in ${hours}h ${minutes % 60}m`
-  return minutes ? `Starts in ${minutes}m` : `Starts in ${seconds}s`
+  if (days) return t('Starts in {{days}}d {{hours}}h', { days, hours: hours % 24 })
+  if (hours) return t('Starts in {{hours}}h {{minutes}}m', { hours, minutes: minutes % 60 })
+  return minutes ? t('Starts in {{minutes}}m', { minutes }) : t('Starts in {{seconds}}s', { seconds })
 }
 
 /** The value that occurs most. On a tie, the one that comes first. */
@@ -61,11 +63,11 @@ export function recap(seen, year) {
 }
 
 export const BADGES = [
-  { name: 'First film', icon: 'film', how: 'See a film with us', earned: (seen) => seen.length >= 1 },
-  { name: 'Regular', icon: 'ticket', how: 'Come 10 times', earned: (seen) => seen.length >= 10 },
-  { name: 'Night owl', icon: 'moon', how: 'See a film that starts at 21:00 or later', earned: (seen) => seen.some((show) => new Date(show.startsAt).getHours() >= 21) },
-  { name: 'Explorer', icon: 'compass', how: 'See films of 3 different genres', earned: (seen) => new Set(seen.map((show) => show.genre)).size >= 3 },
-  { name: 'Popcorn fan', icon: 'snack', how: 'Order snacks with a film', earned: (seen) => seen.some((show) => show.snacks) },
+  { name: mark('First film'), icon: 'film', how: mark('See a film with us'), earned: (seen) => seen.length >= 1 },
+  { name: mark('Regular'), icon: 'ticket', how: mark('Come 10 times'), earned: (seen) => seen.length >= 10 },
+  { name: mark('Night owl'), icon: 'moon', how: mark('See a film that starts at 21:00 or later'), earned: (seen) => seen.some((show) => new Date(show.startsAt).getHours() >= 21) },
+  { name: mark('Explorer'), icon: 'compass', how: mark('See films of 3 different genres'), earned: (seen) => new Set(seen.map((show) => show.genre)).size >= 3 },
+  { name: mark('Popcorn fan'), icon: 'snack', how: mark('Order snacks with a film'), earned: (seen) => seen.some((show) => show.snacks) },
 ]
 
 /** upcoming has the next one first and includes what is on now, past the latest first. */
@@ -80,7 +82,7 @@ export const ticketsThisWeek = (bookings, now) =>
   splitBookings(bookings, now).upcoming.filter((booking) => booking.status === 'PAID' && new Date(booking.startsAt) < monday(now, 1)).length
 
 /** From this many films seen with us. Only a title: it changes no price. */
-const TIERS = [['Bronze', 0], ['Silver', 5], ['Gold', 15]]
+const TIERS = [[mark('Bronze'), 0], [mark('Silver'), 5], [mark('Gold'), 15]]
 
 /** next is null at the top. */
 export function tierOf(visits) {

@@ -1,6 +1,8 @@
+import { mark } from './i18n.js'
+
 export const MAX_SEATS = 10
 
-export const TYPE_NAMES = { STANDARD: 'Standard', VIP: 'VIP', COUPLE: 'Couple', WHEELCHAIR: 'Wheelchair space' }
+export const TYPE_NAMES = { STANDARD: mark('Standard'), VIP: mark('VIP'), COUPLE: mark('Couple'), WHEELCHAIR: mark('Wheelchair space') }
 
 /** Metres between neighbouring seats in the database. */
 export const SEAT_SPACING = 0.6

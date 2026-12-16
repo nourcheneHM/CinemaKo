@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { useState } from 'react'
 import { api } from '../api.js'
 import { formatDate } from '../format.js'
@@ -14,15 +15,15 @@ export default function Reviews({ movieId, reviews }) {
   const own = mine.data?.review
   return (
     <section className="reviews" aria-labelledby="reviews">
-      <h2 id="reviews">Reviews</h2>
+      <h2 id="reviews">{t('Reviews')}</h2>
       <Status of={reviews}><Skeleton className="skeleton-row" lines={2} /></Status>
-      {reviews.data?.count === 0 && <p className="quiet">No reviews yet. Anyone who saw the film here can write one.</p>}
+      {reviews.data?.count === 0 && <p className="quiet">{t('No reviews yet. Anyone who saw the film here can write one.')}</p>}
       {mine.data?.allowed && !own && <ReviewForm movieId={movieId} onSaved={() => { reviews.reload(); mine.reload() }} />}
-      {own?.hidden && <p className="notice">Our team has hidden your review, so only you know about it.</p>}
+      {own?.hidden && <p className="notice">{t('Our team has hidden your review, so only you know about it.')}</p>}
       <ul>
         {reviews.data?.reviews.map((review) => (
           <li key={review.id}>
-            <p><Stars value={review.stars} /> <strong>{review.id === own?.id ? 'You' : review.author ?? 'A guest'}</strong> <span className="quiet">{formatDate(review.createdAt)}</span></p>
+            <p><Stars value={review.stars} /> <strong>{review.id === own?.id ? t('You') : review.author ?? t('A guest')}</strong> <span className="quiet">{formatDate(review.createdAt)}</span></p>
             <p className="review-text">{review.text}</p>
           </li>
         ))}
@@ -35,16 +36,16 @@ function ReviewForm({ movieId, onSaved }) {
   const [stars, setStars] = useState(0)
   const send = useAction(async (text) => {
     await api(`/movies/${movieId}/reviews`, { method: 'POST', body: { stars, text } })
-    toast('Thanks, your review is published.')
+    toast(t('Thanks, your review is published.'))
     onSaved()
   })
   return (
     <form className="panel" onSubmit={(event) => { event.preventDefault(); send.run(event.target.text.value) }}>
-      <h3>You saw this film. How was it?</h3>
-      <StarInput legend="Stars" name="stars" value={stars} onChange={setStars} />
-      <Field label="Your review" name="text" type="textarea" maxLength={2000} required hint="Shown with your first name. You can’t change it afterwards." />
+      <h3>{t('You saw this film. How was it?')}</h3>
+      <StarInput legend={t('Stars')} name="stars" value={stars} onChange={setStars} />
+      <Field label={t('Your review')} name="text" type="textarea" maxLength={2000} required hint={t('Shown with your first name. You can’t change it afterwards.')} />
       {send.error && <p className="notice error" role="alert">{send.error}</p>}
-      <Button type="submit" className="primary" disabled={send.busy}>Publish review</Button>
+      <Button type="submit" className="primary" disabled={send.busy}>{t('Publish review')}</Button>
     </form>
   )
 }

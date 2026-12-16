@@ -104,13 +104,15 @@ class WaitlistService {
 			if (offer == null) {
 				continue; // left in the meantime
 			}
-			String heading = "A seat is free";
+			var formats = Formats.of(offer.language());
+			String heading = formats.text("waitlist.heading");
 			try {
-				mailer.send(new Email(offer.email(), heading + ": " + offer.movieTitle(), heading,
-						List.of("You're next on the waitlist. We can't keep the seat for you, so book it soon: it goes to whoever is first."),
-						List.of(new Detail(offer.isEvent() ? "Event" : "Film", offer.movieTitle()), new Detail("When", Formats.dayAndTime(offer.startsAt())),
-								new Detail("Hall", offer.hallName())),
-						new Link("Choose your seat", frontendUrl + "/movies/" + offer.movieId() + "/showtimes/" + offer.showtimeId())));
+				mailer.send(new Email(offer.email(), formats, formats.text("format.label", heading, offer.movieTitle()), heading,
+						List.of(formats.text("waitlist.text")),
+						List.of(new Detail(formats.text(offer.isEvent() ? "label.event" : "label.film"), offer.movieTitle()),
+								new Detail(formats.text("label.when"), formats.dayAndTime(offer.startsAt())),
+								new Detail(formats.text("label.hall"), offer.hallName())),
+						new Link(formats.text("waitlist.link"), frontendUrl + "/movies/" + offer.movieId() + "/showtimes/" + offer.showtimeId())));
 			}
 			catch (Exception e) {
 				log.error("Could not tell waitlist entry {} about a free seat", id, e); // the others still get theirs

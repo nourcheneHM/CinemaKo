@@ -21,6 +21,7 @@ const PATHS = {
   eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   eyeOff: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 4l16 16',
   snack: 'M6 9l1.500 11h9L18 9M4.500 9h15M7 9a2.500 2.500 0 0 1 3-3.500 2.500 2.500 0 0 1 4.500 0A2.500 2.500 0 0 1 17 9M10 12.500l.5 4.500M14 12.500l-.5 4.500',
+  sun: 'M12 16.500a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400',
   moon: 'M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z',
   compass: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM15.500 8.500l-2 5-5 2 2-5z',
   heart: 'M12 20S4 15.200 4 9.500A4.300 4.300 0 0 1 12 7.300a4.300 4.300 0 0 1 8 2.200C20 15.200 12 20 12 20z',
@@ -32,5 +33,5 @@ const PATHS = {
 
 /** Decorative: the text next to it, or an aria-label on its button, says what it means. */
 export default function Icon({ name }) {
-  return <svg className="icon line large" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>
+  return <svg className={`icon line large icon-${name}`} viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>
 }

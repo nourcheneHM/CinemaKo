@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 
+import com.cinema.auth.User.Language;
 import com.cinema.mail.Formats;
 import com.cinema.mail.RecordingMailSender;
 import com.jayway.jsonpath.JsonPath;
@@ -61,7 +62,7 @@ class EmailTests extends BookingTestBase {
 	@Test
 	void holdEmailSaysWhenItExpires() throws Exception {
 		aliceHoldsTwoSeats();
-		String until = Formats.time(holdEnd());
+		String until = Formats.of(Language.en).time(holdEnd());
 
 		var held = mail.await(ALICE, HELD, ref());
 		assertThat(held.subject()).isEqualTo(HELD + " " + until + ": hold-test");
@@ -88,7 +89,7 @@ class EmailTests extends BookingTestBase {
 		assertThat(new String(confirmed.attachments().get("cinemako-" + booking + ".ics"), StandardCharsets.UTF_8))
 			.contains("SUMMARY:hold-test", "Seats: A1\\, A2");
 		String invoice = pdfText(confirmed.attachments().get(name + ".pdf"));
-		assertThat(invoice).contains(name, ALICE, "hold-test", "A1", "Vip", "10,010 DT", "15,020 DT", "25,030 DT");
+		assertThat(invoice).contains(name, ALICE, "hold-test", "A1", "VIP", "TND 10.010", "TND 15.020", "TND 25.030");
 		mail.assertCount(1, ALICE, CONFIRMED, ref());
 
 		// The next payment gets the next number
@@ -107,7 +108,7 @@ class EmailTests extends BookingTestBase {
 		paymentFails().andExpect(status().isOk());
 
 		var failed = mail.await(ALICE, FAILED, ref());
-		assertThat(failed.text()).contains("still held until " + Formats.time(holdEnd()), "/checkout/" + booking);
+		assertThat(failed.text()).contains("still held until " + Formats.of(Language.en).time(holdEnd()), "/checkout/" + booking);
 		mail.assertCount(1, ALICE, FAILED, ref());
 		assertThat(bookingStatus(booking)).isEqualTo("HELD");
 
@@ -132,7 +133,7 @@ class EmailTests extends BookingTestBase {
 
 		webhook(COMPLETED);
 		webhook(COMPLETED);
-		assertThat(mail.await(ALICE, REFUNDED, ref()).text()).contains("25,030");
+		assertThat(mail.await(ALICE, REFUNDED, ref()).text()).contains("TND\u00a025.030");
 		mail.assertCount(1, ALICE, REFUNDED, ref());
 	}
 
@@ -229,7 +230,7 @@ class EmailTests extends BookingTestBase {
 
 	private ResultActions register(String email) throws Exception {
 		return mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-			.content("{\"email\":\"%s\",\"password\":\"correct-horse\"}".formatted(email)));
+			.content("{\"email\":\"%s\",\"password\":\"correct-horse\",\"language\":\"en\"}".formatted(email)));
 	}
 
 	private long requestHall(int days) throws Exception {

@@ -33,7 +33,7 @@ class AuthController {
 	private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(60);
 
 	record RegisterRequest(@NotBlank @Email @Size(max = 254) String email,
-			@NotBlank @Size(max = 72) String password) {
+			@NotBlank @Size(max = 72) String password, User.Language language, User.Theme theme) {
 	}
 
 	record LoginRequest(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 72) String password) {
@@ -82,13 +82,14 @@ class AuthController {
 		limitRate("register", http);
 		passwordRules.check(request.password());
 		var user = new User(normalize(request.email()), passwordEncoder.encode(request.password()), User.Role.CUSTOMER);
+		user.setPreferences(request.language(), request.theme());
 		try {
 			users.saveAndFlush(user);
 		}
 		catch (DataIntegrityViolationException e) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
 		}
-		emails.welcome(user.getEmail());
+		emails.welcome(user);
 		return issueToken(user);
 	}
 

@@ -10,6 +10,7 @@ import com.cinema.catalog.ShowtimeRepository;
 import com.cinema.hallrequest.HallRequestEmails.HallRequestEvent;
 import com.cinema.hallrequest.HallRequestEmails.Step;
 import com.cinema.hallrequest.HallRequestRepository.HallRequestDto;
+import com.cinema.mail.Formats;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Max;
@@ -102,8 +103,9 @@ class HallRequestController {
 		if (request.status() != HallRequest.Status.APPROVED) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "This hire isn't approved");
 		}
-		return CalendarFile.of("hire-" + id, request.startsAt(), request.endsAt(), "Private hire", request.hallName(),
-				"Guests: " + request.guestCount() + "\nRequest " + id + ".");
+		var formats = Formats.of(request.language());
+		return CalendarFile.of("hire-" + id, request.startsAt(), request.endsAt(), formats.text("calendar.hire"), request.hallName(),
+				formats.text("calendar.hireText", request.guestCount(), id));
 	}
 
 	@GetMapping("/admin/hall-requests")

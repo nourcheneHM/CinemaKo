@@ -1,15 +1,29 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { addDays, addMonths, BADGES, dayKey, initials, monthDays, parseDay, recap, splitBookings, startsIn, ticketsThisWeek, tierOf } from './diary.js'
-import { customerName, formatCountdown, formatDuration, formatRange, matchesTitle, price, stillUrl, toLocalInput, youtubeId } from './format.js'
+import { customerName, formatCountdown, formatDate, formatDuration, formatRange, formatTime, matchesTitle, price, stillUrl, toLocalInput, youtubeId } from './format.js'
 import { strength } from './password.js'
 import { bestAvailable, curve, facing, seatState, toggleSeat } from './seats.js'
 import { layoutWeek, monday } from './schedule.js'
 import { changeQuantity, orderOf, snackNames } from './snacks.js'
+import { loadLanguage } from './i18n.js'
 import { arrange } from './table.js'
 
-test('prices are shown in dinars with three decimals', () => {
-  assert.match(price(13.5), /^13,500\s(DT|TND)$/)
+await loadLanguage('en')
+
+test('prices in dinars with three decimals, and dates, in every language', async () => {
+  const written = {}
+  for (const language of ['fr', 'ar', 'en']) {
+    await loadLanguage(language)
+    written[language] = [price(1213.5), formatDate('2026-12-17T12:00:00Z'), formatTime('2026-12-17T18:05:00'), formatDuration(166)].map((text) => text.replaceAll(/[\u200e\u200f]/g, '').replaceAll(/\s/g, ' '))
+  }
+  assert.deepEqual(written, {
+    fr: ['1 213,500 DT', '17 décembre', '18:05', '2 h 46'],
+    ar: ['1.213,500 د.ت.', '17 ديسمبر', '18:05', '2 س 46 د'],
+    en: ['TND 1,213.500', '17 December', '18:05', '2 h 46'],
+  })
+  assert.equal(await loadLanguage('anything else'), 'fr')
+  await loadLanguage('en')
 })
 
 test('youtubeId reads every common link and nothing else', () => {
@@ -120,7 +134,7 @@ test('snack orders: from a booking, one more or less, and as text', () => {
   assert.deepEqual(changeQuantity(changeQuantity(order, 1, -1), 1, -1).quantities, {})
   assert.deepEqual(changeQuantity(order, 2, -1).quantities, { 1: 2 })
   assert.equal(changeQuantity({ quantities: { 1: 10 } }, 1, 1).quantities[1], 10)
-  assert.equal(snackNames(snacks.slice(0, 2)), '2 x Popcorn, Popcorn (free)')
+  assert.equal(snackNames(snacks.slice(0, 2)), 'Popcorn × 2, Popcorn (free)')
 })
 
 test('the week starts on Monday, also seen from a Sunday', () => {

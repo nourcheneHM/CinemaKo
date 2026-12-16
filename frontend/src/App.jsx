@@ -1,13 +1,16 @@
+import { t } from 'i18next'
 import { motion } from 'motion/react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutlet, useParams } from 'react-router'
-import { setUnauthorizedHandler } from './api.js'
+import { getToken, setUnauthorizedHandler, subscribe } from './api.js'
 import Footer from './components/Footer.jsx'
 import Header from './components/Header.jsx'
 import { Skeleton } from './components/Status.jsx'
 import TabBar, { BackToTop } from './components/TabBar.jsx'
 import Toasts from './components/Toasts.jsx'
 import { useUser } from './hooks.js'
+import { loadPreferences } from './preferences.js'
 import Checkout from './pages/Checkout.jsx'
 import { ConfirmEmail, ForgotPassword, ResetPassword } from './pages/EmailLinks.jsx'
 import { ErrorBoundary, NotFound } from './pages/Errors.jsx'
@@ -26,6 +29,7 @@ import Success from './pages/Success.jsx'
 const Admin = lazy(() => import('./pages/admin/Admin.jsx'))
 
 export default function App() {
+  useTranslation() // draws everything again in the new language, and keeps what was typed and chosen
   return (
     <Routes>
       <Route element={<Root />}>
@@ -80,6 +84,10 @@ function Root() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const previousPath = useRef(pathname)
+  const token = useSyncExternalStore(subscribe, getToken)
+  useEffect(() => {
+    if (token) loadPreferences()
+  }, [token])
 
   useEffect(() => {
     setUnauthorizedHandler(() => navigate('/login', { state: { from: pathname, expired: true } }))
@@ -94,7 +102,7 @@ function Root() {
 
   return (
     <>
-      <a className="skip-link" href="#main">Skip to content</a>
+      <a className="skip-link" href="#main">{t('Skip to content')}</a>
       <ErrorBoundary><Outlet /></ErrorBoundary>
       <Toasts />
     </>

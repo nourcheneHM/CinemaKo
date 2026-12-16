@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from './Button.jsx'
 import Icon from './Icon.jsx'
@@ -23,7 +24,7 @@ export default function PasswordInput({ label, hint, ...props }) {
       <div className="password">
         <input ref={input} id={id} type={shown ? 'text' : 'password'} maxLength={72} required
           autoCapitalize="none" spellCheck={false} aria-describedby={hint && `${id}-hint`} {...props} />
-        <Button className="round plain" aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} aria-controls={id}
+        <Button className="round plain" aria-label={shown ? t('Hide password') : t('Show password')} aria-pressed={shown} aria-controls={id}
           onClick={() => setShown(!shown)}><Icon name={shown ? 'eyeOff' : 'eye'} /></Button>
       </div>
       {hint && <small id={`${id}-hint`}>{hint}</small>}

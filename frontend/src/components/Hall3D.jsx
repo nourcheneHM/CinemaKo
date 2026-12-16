@@ -1,4 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { t } from 'i18next'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -35,7 +36,7 @@ export default function Hall3D({ seats, selectedIds, mineLabels, locked, onToggl
   return (
     <div className="hall-3d">
       <Canvas frameloop="demand" shadows dpr={fine ? [1, 1.75] : 1} onCreated={drawShadowsOnce} camera={{ fov: 50, near: 0.05, far: 90 }} role="img"
-        aria-label="3D view of the hall. To choose seats with a keyboard, use the 2D map.">
+        aria-label={t('3D view of the hall. To choose seats with a keyboard, use the 2D map.')}>
         <color attach="background" args={['#050303']} />
         <Lights hall={hall} fine={fine} />
         <Screen hall={hall} picture={backdropUrl(movie)} />
@@ -49,8 +50,8 @@ export default function Hall3D({ seats, selectedIds, mineLabels, locked, onToggl
       </Canvas>
       <p className="hall-hint" aria-hidden="true">
         {hovered
-          ? `${seatLabel(hovered)}, ${TYPE_NAMES[hovered.type]}, ${price(hovered.price)}`
-          : viewSeat ? `The view from ${seatLabel(viewSeat)}. Drag to look around.` : 'Drag to turn the hall, click a seat to choose it.'}
+          ? `${seatLabel(hovered)}, ${t(TYPE_NAMES[hovered.type])}, ${price(hovered.price)}`
+          : viewSeat ? t('The view from {{seat}}. Drag to look around.', { seat: seatLabel(viewSeat) }) : t('Drag to turn the hall, click a seat to choose it.')}
       </p>
     </div>
   )

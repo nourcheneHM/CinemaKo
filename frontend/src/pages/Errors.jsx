@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { Component } from 'react'
 import { Button, ButtonLink } from '../components/Button.jsx'
 
@@ -14,11 +15,11 @@ function Screen({ code, title, children, actions }) {
   )
 }
 
-export function NotFound({ what = 'page' }) {
+export function NotFound({ title = t('We can’t find this page') }) {
   return (
-    <Screen code="404" title={`We can’t find this ${what}`}
-      actions={<><ButtonLink className="primary" to="/movies">See all movies</ButtonLink><ButtonLink to="/">Go to the home page</ButtonLink></>}>
-      The link may be old, or it may have a typing mistake.
+    <Screen code="404" title={title}
+      actions={<><ButtonLink className="primary" to="/movies">{t('See all movies')}</ButtonLink><ButtonLink to="/">{t('Go to the home page')}</ButtonLink></>}>
+      {t('The link may be old, or it may have a typing mistake.')}
     </Screen>
   )
 }
@@ -34,9 +35,9 @@ export class ErrorBoundary extends Component {
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <Screen code="Pause" title="This page stopped working"
-        actions={<><Button className="primary" onClick={() => window.location.reload()}>Load it again</Button><a className="button" href="/">Go to the home page</a></>}>
-        The mistake is ours. Your bookings and held seats are safe.
+      <Screen code={t('Pause')} title={t('This page stopped working')}
+        actions={<><Button className="primary" onClick={() => window.location.reload()}>{t('Load it again')}</Button><a className="button" href="/">{t('Go to the home page')}</a></>}>
+        {t('The mistake is ours. Your bookings and held seats are safe.')}
       </Screen>
     )
   }

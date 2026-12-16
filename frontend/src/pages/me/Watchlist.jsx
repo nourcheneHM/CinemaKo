@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { useEffect, useState } from 'react'
 import { ButtonLink } from '../../components/Button.jsx'
 import FilmCard from '../../components/FilmCard.jsx'
@@ -22,15 +23,15 @@ export default function Watchlist() {
   const films = programme.data && saved ? [...programme.data.nowShowing, ...programme.data.comingSoon].filter((film) => saved.has(film.id)) : undefined
   return (
     <>
-      <Status of={{ data: films, error: programme.error ?? error, reload }} loading="Loading your watchlist…"><PosterSkeletons /></Status>
+      <Status of={{ data: films, error: programme.error ?? error, reload }} loading={t('Loading your watchlist…')}><PosterSkeletons /></Status>
       {films?.length === 0 && (
-        <Empty icon="heart" title="Nothing saved yet" action={<ButtonLink className="primary" to="/movies">Find a film</ButtonLink>}>
-          Press the heart on any film to keep it here. It also appears in your week on the day it comes out.
+        <Empty icon="heart" title={t('Nothing saved yet')} action={<ButtonLink className="primary" to="/movies">{t('Find a film')}</ButtonLink>}>
+          {t('Press the heart on any film to keep it here. It also appears in your week on the day it comes out.')}
         </Empty>
       )}
       {films?.length > 0 && (
-        <FilmGrid label="Watchlist">
-          {films.map((film) => <FilmCard key={film.id} film={film} note={film.showtimes.length ? `Next: ${formatShort(film.showtimes[0].startsAt)}` : comingNote(film)} />)}
+        <FilmGrid label={t('Watchlist')}>
+          {films.map((film) => <FilmCard key={film.id} film={film} note={film.showtimes.length ? t('Next: {{date}}', { date: formatShort(film.showtimes[0].startsAt) }) : comingNote(film)} />)}
         </FilmGrid>
       )}
     </>

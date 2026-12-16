@@ -127,11 +127,11 @@ class SnackTests extends BookingTestBase {
 			.andExpect(jsonPath("$[0].snacks[0].name").value("test popcorn"));
 
 		var confirmed = mail.await("hold-alice@test.local", "Your booking is confirmed", "Booking: " + booking);
-		assertThat(confirmed.text()).contains("2 x test popcorn", "Snack pickup code: " + code);
+		assertThat(confirmed.text()).contains("test popcorn × 2", "Snack pickup code: " + code);
 		byte[] pdf = confirmed.attachments().entrySet().stream().filter(file -> file.getKey().endsWith(".pdf")).findFirst().orElseThrow().getValue();
 		try (var reader = new PdfReader(pdf)) {
 			assertThat(new PdfTextExtractor(reader).getTextFromPage(1).replaceAll("[\\s\\u00a0]+", " "))
-				.contains("test popcorn", "2 x 6,500 DT", "13,000 DT", "38,030 DT");
+				.contains("test popcorn", "TND 6.500 × 2", "TND 13.000", "TND 38.030");
 		}
 
 		collect(code, user(alice)).andExpect(status().isForbidden());

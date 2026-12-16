@@ -2,6 +2,8 @@ package com.cinema.booking;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.ZoneOffset;
 import java.util.List;
 
@@ -13,22 +15,24 @@ import org.openpdf.text.Document;
 import org.openpdf.text.Element;
 import org.openpdf.text.Font;
 import org.openpdf.text.PageSize;
-import org.openpdf.text.Paragraph;
 import org.openpdf.text.Phrase;
 import org.openpdf.text.Rectangle;
+import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.text.pdf.PdfPCell;
 import org.openpdf.text.pdf.PdfPTable;
 import org.openpdf.text.pdf.PdfWriter;
 
-/** The PDF attached to the confirmation email. */
-// shortcut: the built-in PDF fonts only have Latin letters; embed a font before adding films with Arabic titles
+/** The PDF attached to the confirmation email, in the customer's language. */
+// shortcut: the embedded font has Latin and Arabic letters only; add another one before showing films with, say, Japanese titles
 final class Invoice {
 
 	private static final Color INK = new Color(0x1c0f0f);
 	private static final Color LINE = new Color(0xe0d2c4);
-	private static final Font TITLE = new Font(Font.HELVETICA, 24, Font.BOLD, INK);
-	private static final Font TEXT = new Font(Font.HELVETICA, 11, Font.NORMAL, INK);
-	private static final Font BOLD = new Font(Font.HELVETICA, 11, Font.BOLD, INK);
+	private static final BaseFont REGULAR = font("IBMPlexSansArabic-Regular.ttf");
+	private static final BaseFont HEAVY = font("IBMPlexSansArabic-Bold.ttf");
+	private static final Font TITLE = new Font(HEAVY, 24, Font.NORMAL, INK);
+	private static final Font TEXT = new Font(REGULAR, 11, Font.NORMAL, INK);
+	private static final Font BOLD = new Font(HEAVY, 11, Font.NORMAL, INK);
 
 	private Invoice() {
 	}
@@ -38,37 +42,51 @@ final class Invoice {
 	}
 
 	static byte[] pdf(BookingRow booking, List<SeatRow> seats, List<SnackRow> snacks) {
+		var formats = Formats.of(booking.language());
+		String title = formats.text("invoice.title", number(booking));
+		// Everything is in one table, because only tables can be written from right to left
+		var table = new PdfPTable(new float[] { 3, 3, 2 });
+		table.setWidthPercentage(100);
+		table.setRunDirection(formats.isRtl() ? PdfWriter.RUN_DIRECTION_RTL : PdfWriter.RUN_DIRECTION_LTR);
+
+		line(table, TITLE, "CinemaKo", 24);
+		line(table, BOLD, title, 4);
+		line(table, TEXT, label(formats, "invoice.date", formats.date(booking.paidAt())), 4);
+		line(table, TEXT, label(formats, "invoice.customer", booking.email()), 4);
+		line(table, TEXT, label(formats, "label.booking", booking.id()), 20);
+		line(table, BOLD, booking.movieTitle(), 4);
+		line(table, TEXT, formats.dayAndTime(booking.startsAt()), 4);
+		line(table, TEXT, label(formats, "label.hall", booking.hallName()), 20);
+
+		row(table, BOLD, formats.text("invoice.item"), formats.text("invoice.details"), formats.text("invoice.price"));
+		seats.forEach(seat -> row(table, TEXT, formats.text("invoice.seat", seat.rowLabel() + seat.number()),
+				formats.text("seat." + seat.type()), formats.price(seat.price())));
+		snacks.forEach(snack -> row(table, TEXT, formats.snack(snack.name()),
+				snack.points() > 0 ? formats.text("invoice.points", snack.points())
+						: formats.price(snack.price()) + " × " + snack.quantity(),
+				formats.price(snack.total())));
+		row(table, BOLD, formats.text("invoice.total"), "", formats.price(booking.total()));
+
 		var pdf = new ByteArrayOutputStream();
 		try (var document = new Document(PageSize.A4, 56, 56, 56, 56)) {
 			PdfWriter.getInstance(document, pdf);
-			document.addTitle("Invoice " + number(booking));
+			document.addTitle(title);
 			document.open();
-			document.add(new Paragraph("CinemaKo", TITLE));
-			var heading = new Paragraph("Invoice " + number(booking), BOLD);
-			heading.setSpacingBefore(24);
-			document.add(heading);
-			document.add(new Paragraph("Date: " + Formats.date(booking.paidAt()), TEXT));
-			document.add(new Paragraph("Customer: " + booking.email(), TEXT));
-			document.add(new Paragraph("Booking: " + booking.id(), TEXT));
-			var showing = new Paragraph("%s, %s, %s".formatted(booking.movieTitle(),
-					Formats.dayAndTime(booking.startsAt()), booking.hallName()), TEXT);
-			showing.setSpacingBefore(16);
-			document.add(showing);
-
-			var lines = new PdfPTable(new float[] { 3, 3, 2 });
-			lines.setWidthPercentage(100);
-			lines.setSpacingBefore(16);
-			row(lines, BOLD, "Item", "Details", "Price");
-			seats.forEach(seat -> row(lines, TEXT, "Seat " + seat.rowLabel() + seat.number(),
-					seat.type().name().charAt(0) + seat.type().name().substring(1).toLowerCase(),
-					Formats.price(seat.price())));
-			snacks.forEach(snack -> row(lines, TEXT, snack.name(),
-					snack.points() > 0 ? "Paid with " + snack.points() + " points" : snack.quantity() + " x " + Formats.price(snack.price()),
-					Formats.price(snack.total())));
-			row(lines, BOLD, "Total paid", "", Formats.price(booking.total()));
-			document.add(lines);
+			document.add(table);
 		}
 		return pdf.toByteArray();
+	}
+
+	private static String label(Formats formats, String key, Object value) {
+		return formats.text("format.label", formats.text(key), value);
+	}
+
+	private static void line(PdfPTable table, Font font, String text, float spaceBelow) {
+		var cell = new PdfPCell(new Phrase(text, font));
+		cell.setBorder(Rectangle.NO_BORDER);
+		cell.setColspan(3);
+		cell.setPaddingBottom(spaceBelow);
+		table.addCell(cell);
 	}
 
 	private static void row(PdfPTable table, Font font, String item, String details, String price) {
@@ -85,6 +103,15 @@ final class Invoice {
 		cell.setPaddingBottom(8);
 		cell.setHorizontalAlignment(alignment);
 		table.addCell(cell);
+	}
+
+	private static BaseFont font(String file) {
+		try (var stream = Invoice.class.getResourceAsStream("/fonts/" + file)) {
+			return BaseFont.createFont(file, BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true, stream.readAllBytes(), null);
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
 	}
 
 }

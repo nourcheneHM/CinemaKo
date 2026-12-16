@@ -1,15 +1,16 @@
+import { t } from 'i18next'
 import { useState } from 'react'
 import { Button, ButtonLink } from '../../components/Button.jsx'
 import Dialog from '../../components/Dialog.jsx'
 import Status, { Skeleton } from '../../components/Status.jsx'
-import { customerName, formatRange, formatTime } from '../../format.js'
+import { customerName, dateFormat, formatRange, formatTime } from '../../format.js'
 import { useFetch } from '../../hooks.js'
+import { mark } from '../../i18n.js'
 import { layoutWeek, monday } from '../../schedule.js'
 import Decision from './Decision.jsx'
 
-const KINDS = { SHOWTIME: 'Showtime', EVENT: 'Event', PRIVATE: 'Private hire' }
-const dayName = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
-const weekName = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+const KINDS = { SHOWTIME: mark('Showtime'), EVENT: mark('Event'), PRIVATE: mark('Private hire') }
+const dayName = (date) => dateFormat({ weekday: 'short', day: 'numeric', month: 'short' }).format(date)
 const titleOf = (block) => block.title ?? customerName(block.request)
 
 export default function Schedule({ requests }) {
@@ -26,23 +27,23 @@ export default function Schedule({ requests }) {
 
   return (
     <>
-      <h1>Schedule</h1>
+      <h1>{t('Schedule')}</h1>
       <div className="schedule-tools">
-        <div className="switch" role="group" aria-label="Hall">
+        <div className="switch" role="group" aria-label={t('Hall')}>
           {halls.data?.map((h) => <Button key={h.id} aria-pressed={h === hall} onClick={() => setHallId(h.id)}>{h.name}</Button>)}
         </div>
         <div className="actions">
-          <Button onClick={() => setWeek(week - 1)}>Earlier</Button>
-          <Button disabled={week === 0} onClick={() => setWeek(0)}>This week</Button>
-          <Button onClick={() => setWeek(week + 1)}>Later</Button>
+          <Button onClick={() => setWeek(week - 1)}>{t('Earlier')}</Button>
+          <Button disabled={week === 0} onClick={() => setWeek(0)}>{t('This week')}</Button>
+          <Button onClick={() => setWeek(week + 1)}>{t('Later')}</Button>
         </div>
       </div>
-      <h2 aria-live="polite">Week of {weekName.format(start)}</h2>
-      <ul className="schedule-legend" aria-label="Colours">
-        {Object.entries(KINDS).map(([kind, name]) => <li key={kind}><span className={`swatch ${kind}`} />{name}</li>)}
+      <h2 aria-live="polite">{t('Week of {{date}}', { date: dateFormat({ day: 'numeric', month: 'long', year: 'numeric' }).format(start) })}</h2>
+      <ul className="schedule-legend" aria-label={t('Colours')}>
+        {Object.entries(KINDS).map(([kind, name]) => <li key={kind}><span className={`swatch ${kind}`} />{t(name)}</li>)}
       </ul>
       <Status of={halls} />
-      <Status of={schedule} loading="Loading the schedule…"><Skeleton className="skeleton-hall" /></Status>
+      <Status of={schedule} loading={t('Loading the schedule…')}><Skeleton className="skeleton-hall" /></Status>
       {hall && schedule.data && <Week blocks={blocks} start={start} now={now} onOpen={setOpen} />}
       {open && <Details block={open} now={now} onClose={() => setOpen(null)} onCancel={() => { setCancelling(open.request); setOpen(null) }} />}
       {cancelling && (
@@ -64,20 +65,20 @@ function Week({ blocks, start, now, onOpen }) {
       {days.map(({ date, parts }) => {
         const isToday = date.toDateString() === now.toDateString()
         return (
-          <section key={date} className="week-day" aria-label={dayName.format(date)}>
-            <h3 className={isToday ? 'gold' : undefined}>{dayName.format(date)}{isToday && <span className="sr-only"> (today)</span>}</h3>
+          <section key={date} className="week-day" aria-label={dayName(date)}>
+            <h3 className={isToday ? 'gold' : undefined}>{dayName(date)}{isToday && <span className="sr-only"> ({t('today')})</span>}</h3>
             <ul>
               {parts.map(({ block, from, to }) => (
                 <li key={block.kind + block.id} style={{ '--from': from - first, '--length': to - from }}>
                   <button type="button" className={`block ${block.kind}`} title={`${formatTime(block.startsAt)} ${titleOf(block)}`} onClick={() => onOpen(block)}>
-                    <span>{formatTime(block.startsAt)} to {formatTime(block.endsAt)}</span>
+                    <span>{t('{{from}} to {{to}}', { from: formatTime(block.startsAt), to: formatTime(block.endsAt) })}</span>
                     <strong>{titleOf(block)}</strong>
-                    {block.kind !== 'SHOWTIME' && <span>{KINDS[block.kind]}</span>}
+                    {block.kind !== 'SHOWTIME' && <span>{t(KINDS[block.kind])}</span>}
                   </button>
                 </li>
               ))}
             </ul>
-            {parts.length === 0 && <p className="quiet week-free">Free</p>}
+            {parts.length === 0 && <p className="quiet week-free">{t('Free')}</p>}
           </section>
         )
       })}
@@ -87,20 +88,20 @@ function Week({ blocks, start, now, onOpen }) {
 
 function Details({ block, now, onClose, onCancel }) {
   const { request } = block
-  const rows = [['When', formatRange(block.startsAt, block.endsAt)], ['Hall', block.hallName],
+  const rows = [[t('When'), formatRange(block.startsAt, block.endsAt)], [t('Hall'), block.hallName],
     ...(request
-      ? [['Customer', customerName(request)], ['Email', request.name && request.email], ['Guests', request.guestCount], ['Their message', request.message], ['Our note', request.adminNote]]
-      : [['Sold', `${block.soldSeats} of ${block.capacity} seats`]])]
+      ? [[t('Customer'), customerName(request)], [t('Email'), request.name && request.email], [t('Guests'), request.guestCount], [t('Their message'), request.message], [t('Our note'), request.adminNote]]
+      : [[t('Sold'), t('{{sold}} of {{capacity}} seats', { sold: block.soldSeats, capacity: block.capacity })]])]
   return (
-    <Dialog title={request ? 'Private hire' : block.title} onClose={onClose}>
+    <Dialog title={request ? t('Private hire') : block.title} onClose={onClose}>
       <dl className="details">
         {rows.filter(([, value]) => value).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
       </dl>
       <div className="actions end">
         {request
-          ? new Date(block.startsAt) > now && <Button className="danger" onClick={onCancel}>Cancel this hire</Button>
-          : <ButtonLink to={block.kind === 'EVENT' ? '/admin/events' : '/admin/showtimes'}>{block.kind === 'EVENT' ? 'Go to events' : 'Go to showtimes'}</ButtonLink>}
-        <Button onClick={onClose}>Close</Button>
+          ? new Date(block.startsAt) > now && <Button className="danger" onClick={onCancel}>{t('Cancel this hire')}</Button>
+          : <ButtonLink to={block.kind === 'EVENT' ? '/admin/events' : '/admin/showtimes'}>{block.kind === 'EVENT' ? t('Go to events') : t('Go to showtimes')}</ButtonLink>}
+        <Button onClick={onClose}>{t('Close')}</Button>
       </div>
     </Dialog>
   )

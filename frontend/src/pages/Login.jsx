@@ -1,3 +1,4 @@
+import i18next, { t } from 'i18next'
 import { Link, Navigate, useLocation } from 'react-router'
 import { api, setToken } from '../api.js'
 import { Poster } from '../components/Artwork.jsx'
@@ -19,9 +20,9 @@ export default function Login({ isNew = false }) {
   const { state } = useLocation()
   const user = useUser()
   const submit = useAction(async (form) => {
-    const body = { email: form.get('email'), password: form.get('password') }
+    const body = { email: form.get('email'), password: form.get('password'), ...(isNew && { language: i18next.language, theme: localStorage.getItem('theme') }) }
     setToken((await api(isNew ? '/auth/register' : '/auth/login', { method: 'POST', body })).token)
-    toast(isNew ? 'Welcome to CinemaKo. Your account is ready.' : 'You’re logged in.')
+    toast(isNew ? t('Welcome to CinemaKo. Your account is ready.') : t('You’re logged in.'))
     // They pressed a heart before logging in
     if (state?.saveId) saveFilm(state.saveId, true)
   })
@@ -33,21 +34,21 @@ export default function Login({ isNew = false }) {
     <div className="login">
       <PosterWall />
       <div className="panel">
-      <title>{`${isNew ? 'Create account' : 'Log in'} | CinemaKo`}</title>
-      <h1>{isNew ? 'Create your account' : 'Log in'}</h1>
-      {state?.expired && <p className="notice" role="status">Your login has ended. Log in again to continue.</p>}
+      <title>{`${isNew ? t('Create account') : t('Log in')} | CinemaKo`}</title>
+      <h1>{isNew ? t('Create your account') : t('Log in')}</h1>
+      {state?.expired && <p className="notice" role="status">{t('Your login has ended. Log in again to continue.')}</p>}
       <form onSubmit={(event) => { event.preventDefault(); submit.run(new FormData(event.target)) }}>
-        <Field label="Email" name="email" type="email" autoComplete="email" maxLength={254} required />
-        {isNew ? <NewPassword label="Password" name="password" confirm={false} />
-          : <PasswordInput label="Password" name="password" autoComplete="current-password" />}
+        <Field label={t('Email')} name="email" type="email" autoComplete="email" maxLength={254} required />
+        {isNew ? <NewPassword label={t('Password')} name="password" confirm={false} />
+          : <PasswordInput label={t('Password')} name="password" autoComplete="current-password" />}
         {submit.error && <p className="notice error" role="alert">{submit.error}</p>}
-        <Button type="submit" className="primary" disabled={submit.busy}>{isNew ? 'Create account' : 'Log in'}</Button>
+        <Button type="submit" className="primary" disabled={submit.busy}>{isNew ? t('Create account') : t('Log in')}</Button>
       </form>
-      {!isNew && <p><Link to="/forgot-password">Forgot your password?</Link></p>}
+      {!isNew && <p><Link to="/forgot-password">{t('Forgot your password?')}</Link></p>}
       <p>
         {isNew
-          ? <>Already have an account? <Link to="/login" state={state}>Log in</Link></>
-          : <>New here? <Link to="/register" state={state}>Create an account</Link></>}
+          ? <>{t('Already have an account?')} <Link to="/login" state={state}>{t('Log in')}</Link></>
+          : <>{t('New here?')} <Link to="/register" state={state}>{t('Create an account')}</Link></>}
       </p>
       </div>
     </div>

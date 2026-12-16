@@ -1,25 +1,36 @@
-const dinars = new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND' })
+import i18next, { t } from 'i18next'
+import { dayKey } from './diary.js'
+import { mark } from './i18n.js'
+
+// Tunisian French and Arabic, so that prices and months are written as they are here
+const LOCALES = { fr: 'fr-TN', en: 'en-GB', ar: 'ar-TN' }
+const made = new Map()
+
+function inLanguage(Format, options) {
+  const name = `${i18next.language} ${JSON.stringify(options)}`
+  if (!made.has(name)) made.set(name, new Format(LOCALES[i18next.language], options))
+  return made.get(name)
+}
 
 /** The only place prices are formatted. Amounts always come from the server. */
-export const price = (amount) => dinars.format(amount)
+export const price = (amount) => inLanguage(Intl.NumberFormat, { style: 'currency', currency: 'TND' }).format(amount)
 
-const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
-const day = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
-const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' })
-const shortDay = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+/** Dates in the language of the website. options are those of Intl.DateTimeFormat. */
+export const dateFormat = (options) => inLanguage(Intl.DateTimeFormat, options)
 
-export const formatTime = (iso) => time.format(new Date(iso))
-export const formatDate = (iso) => date.format(new Date(iso))
-export const formatDay = (iso) => day.format(new Date(iso))
-export const formatShort = (iso) => `${shortDay.format(new Date(iso))}, ${formatTime(iso)}`
+export const formatTime = (iso) => dateFormat({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
+export const formatDate = (iso) => dateFormat({ day: 'numeric', month: 'long' }).format(new Date(iso))
+export const formatDay = (iso) => dateFormat({ weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso))
+export const formatShort = (iso) =>
+  t('{{day}}, {{time}}', { day: dateFormat({ weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso)), time: formatTime(iso) })
 
 /** "Thu 17 Dec, 18:00 to 21:00", with the second day only if it is another one. */
 export const formatRange = (from, to) =>
-  `${formatShort(from)} to ${formatDay(from) === formatDay(to) ? formatTime(to) : formatShort(to)}`
+  t('{{from}} to {{to}}', { from: formatShort(from), to: formatDay(from) === formatDay(to) ? formatTime(to) : formatShort(to) })
 
 export function formatDuration(minutes) {
   const hours = Math.floor(minutes / 60)
-  return hours ? `${hours} h ${String(minutes % 60).padStart(2, '0')}` : `${minutes} min`
+  return hours ? t('{{hours}} h {{minutes}}', { hours, minutes: String(minutes % 60).padStart(2, '0') }) : t('{{minutes}} min', { minutes })
 }
 
 export const formatCountdown = (seconds) =>
@@ -32,12 +43,12 @@ const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase
 /** Whether a film's title contains the words, ignoring capitals and accents. */
 export const matchesTitle = (film, query) => plain(query).split(/\s+/).every((word) => plain(film.title).includes(word))
 
-export const STATUS_NAMES = { HELD: 'Waiting for payment', PAID: 'Paid', CANCELLED: 'Not completed', REFUNDED: 'Refunded' }
+export const STATUS_NAMES = { HELD: mark('Waiting for payment'), PAID: mark('Paid'), CANCELLED: mark('Not completed'), REFUNDED: mark('Refunded') }
 
-export const REQUEST_STATUS = { PENDING: 'Waiting for an answer', APPROVED: 'Approved', REJECTED: 'Rejected', CANCELLED: 'Cancelled' }
+export const REQUEST_STATUS = { PENDING: mark('Waiting for an answer'), APPROVED: mark('Approved'), REJECTED: mark('Rejected'), CANCELLED: mark('Cancelled') }
 
 /** The name they gave, or else the email. */
-export const customerName = ({ name, email }) => name ?? (email.endsWith('@deleted.invalid') ? 'Deleted account' : email)
+export const customerName = ({ name, email }) => name ?? (email.endsWith('@deleted.invalid') ? t('Deleted account') : email)
 
 /** ISO date to the local value a datetime-local input needs. */
 export function toLocalInput(iso) {
@@ -55,5 +66,5 @@ export function stillUrl(movie) {
   return id ? `https://i.ytimg.com/vi/${id}/maxres2.jpg` : movie.posterUrl ?? undefined
 }
 
-/** Showtimes (already sorted by the server) as [[day, showtimes], ...]. */
-export const groupByDay = (showtimes) => [...Map.groupBy(showtimes, (s) => formatDay(s.startsAt))]
+/** Showtimes (already sorted by the server) as [[day, showtimes], ...]. The day is a dayKey. */
+export const groupByDay = (showtimes) => [...Map.groupBy(showtimes, (s) => dayKey(new Date(s.startsAt)))]

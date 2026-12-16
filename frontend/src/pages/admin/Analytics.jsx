@@ -1,12 +1,15 @@
+import { t } from 'i18next'
 import { useState } from 'react'
 import DataTable from '../../components/DataTable.jsx'
 import Status, { Empty, Skeleton } from '../../components/Status.jsx'
 import { formatShort, percent, price } from '../../format.js'
 import { useFetch } from '../../hooks.js'
+import { mark } from '../../i18n.js'
 import { curve, SEAT_SPACING, seatLabel, TYPE_NAMES } from '../../seats.js'
 
-const PERIODS = { ALL: 'All showings', UPCOMING: 'Upcoming', LAST_7_DAYS: 'Last 7 days', LAST_30_DAYS: 'Last 30 days' }
-const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+const PERIODS = { ALL: mark('All showings'), UPCOMING: mark('Upcoming'), LAST_7_DAYS: mark('Last 7 days'), LAST_30_DAYS: mark('Last 30 days') }
+const showingCount = (count) => t('{{count}} showings', { count })
+const soldIn = (seats, showings) => t('{{seats}} in {{showings}}', { seats: t('{{count}} seats', { count: seats }), showings: showingCount(showings) })
 
 export default function Analytics() {
   const [period, setPeriod] = useState('ALL')
@@ -18,25 +21,25 @@ export default function Analytics() {
   return (
     <>
       <div className="section-head">
-        <h1>Analytics</h1>
-        <select className="period" aria-label="Showings to include" value={period} onChange={(event) => setPeriod(event.target.value)}>
-          {Object.entries(PERIODS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+        <h1>{t('Analytics')}</h1>
+        <select className="period" aria-label={t('Showings to include')} value={period} onChange={(event) => setPeriod(event.target.value)}>
+          {Object.entries(PERIODS).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
         </select>
       </div>
-      <p className="quiet">Paid bookings only, for showings that start in this period.</p>
+      <p className="quiet">{t('Paid bookings only, for showings that start in this period.')}</p>
       {(!shown || analytics.error) && <Status of={analytics}><Skeleton className="skeleton-row" lines={5} /></Status>}
       {shown && (
         <div className={`analytics ${analytics.data ? '' : 'is-old'}`} aria-busy={!analytics.data && !analytics.error}>
-          {shown.showings.length === 0 ? <Empty icon="clock" title="No showings in this period">Choose another period above.</Empty> : (
+          {shown.showings.length === 0 ? <Empty icon="clock" title={t('No showings in this period')}>{t('Choose another period above.')}</Empty> : (
             <>
               <Films films={shown.films} />
               <Hours hours={shown.hours} />
               <section aria-labelledby="seats-sold">
-                <h2 id="seats-sold">Where people sit</h2>
+                <h2 id="seats-sold">{t('Where people sit')}</h2>
                 <div className="heat-halls">{shown.halls.filter((hall) => hall.showings).map((hall) => <HeatMap key={hall.name} hall={hall} />)}</div>
               </section>
               <section aria-labelledby="occupancy-per-showing">
-                <h2 id="occupancy-per-showing">Occupancy per showtime</h2>
+                <h2 id="occupancy-per-showing">{t('Occupancy per showtime')}</h2>
                 <Occupancy showings={shown.showings} />
               </section>
             </>
@@ -52,11 +55,11 @@ function Films({ films }) {
   const most = Math.max(...films.map((film) => film.revenue))
   return (
     <section aria-labelledby="film-revenue">
-      <h2 id="film-revenue">Revenue per film</h2>
-      <p className="quiet">Seats and the snacks sold with them.</p>
+      <h2 id="film-revenue">{t('Revenue per film')}</h2>
+      <p className="quiet">{t('Seats and the snacks sold with them.')}</p>
       <ul className="bars">
         {films.map((film) => {
-          const details = `${count(film.soldSeats, 'seat')} in ${count(film.showings, 'showing')}`
+          const details = soldIn(film.soldSeats, film.showings)
           return (
             <li key={film.movieId} tabIndex={0} data-tip={details}>
               <span>{film.title}</span>
@@ -74,11 +77,11 @@ function Hours({ hours }) {
   const most = Math.max(...hours.map((hour) => hour.soldSeats))
   return (
     <section aria-labelledby="busiest-hours">
-      <h2 id="busiest-hours">Busiest hours</h2>
-      <p className="quiet">Seats sold, by the hour the film starts.</p>
+      <h2 id="busiest-hours">{t('Busiest hours')}</h2>
+      <p className="quiet">{t('Seats sold, by the hour the film starts.')}</p>
       <ul className="columns">
         {hours.map(({ hour, soldSeats, showings }) => {
-          const details = showings ? `${count(soldSeats, 'seat')} in ${count(showings, 'showing')}` : 'No showings'
+          const details = showings ? soldIn(soldSeats, showings) : t('No showings')
           return (
             <li key={hour} tabIndex={0} data-tip={details} style={{ '--share': most ? soldSeats / most : 0 }}>
               <span className="sr-only">{hour}:00, {details}</span>
@@ -109,26 +112,26 @@ function HeatMap({ hall }) {
 
   return (
     <figure className="heat">
-      <figcaption><h3>{hall.name}</h3><p className="quiet">{count(hall.showings, 'showing')}</p></figcaption>
-      <div className="heat-screen">Screen</div>
-      <div className="heat-map" role="img" aria-label={`Seats of ${hall.name}, brighter the more often they were sold. The table below has the numbers.`} style={size}>
+      <figcaption><h3>{hall.name}</h3><p className="quiet">{showingCount(hall.showings)}</p></figcaption>
+      <div className="heat-screen">{t('Screen')}</div>
+      <div className="heat-map" role="img" aria-label={t('Seats of {{hall}}, stronger in colour the more often they were sold. The table below has the numbers.', { hall: hall.name })} style={size}>
         {rows.map((row) => <span key={row} className="heat-row" style={{ ...place(left, row), '--x': 0 }}>{row}</span>)}
         {seats.map((seat) => (
-          <span key={seat.seatId} className={`heat-seat ${seat.sold ? '' : 'is-empty'}`} data-tip={`${seatLabel(seat)}: sold ${count(seat.sold, 'time')}`}
+          <span key={seat.seatId} className={`heat-seat ${seat.sold ? '' : 'is-empty'}`} data-tip={`${seatLabel(seat)}: ${t('sold {{count}} times', { count: seat.sold })}`}
             style={{ ...place(seat.x, seat.rowLabel), '--share': most > 1 ? (seat.sold - 1) / (most - 1) : 1 }} />
         ))}
       </div>
       <div className="heat-scale" aria-hidden="true">
-        <span className="heat-seat is-empty" /> Never sold
-        {most > 0 && <><span className="heat-ramp" /> {most > 1 ? `1 to ${most} times` : 'Once'}</>}
+        <span className="heat-seat is-empty" /> {t('Never sold')}
+        {most > 0 && <><span className="heat-ramp" /> {most > 1 ? t('1 to {{count}} times', { count: most }) : t('Once')}</>}
       </div>
       <details>
-        <summary>Show as a table</summary>
-        <DataTable name={`seats of ${hall.name}`} list={{ data: seats.map((seat) => ({ ...seat, id: seat.seatId })) }} startSort={{ index: 2, down: true }}
+        <summary>{t('Show as a table')}</summary>
+        <DataTable name={t('Seats of {{hall}}', { hall: hall.name })} list={{ data: seats.map((seat) => ({ ...seat, id: seat.seatId })) }} startSort={{ index: 2, down: true }}
           columns={[
-            { label: 'Seat', value: seatLabel },
-            { label: 'Type', value: (seat) => TYPE_NAMES[seat.type] },
-            { label: 'Times sold', value: (seat) => seat.sold },
+            { label: t('Seat'), value: seatLabel },
+            { label: t('Type'), value: (seat) => t(TYPE_NAMES[seat.type]) },
+            { label: t('Times sold'), value: (seat) => seat.sold },
           ]} />
       </details>
     </figure>
@@ -137,17 +140,17 @@ function HeatMap({ hall }) {
 
 function Occupancy({ showings }) {
   return (
-    <DataTable name="showtimes" list={{ data: showings.map((showing) => ({ ...showing, id: showing.showtimeId })) }} startSort={{ index: 3, down: true }}
+    <DataTable name={t('Showtimes')} list={{ data: showings.map((showing) => ({ ...showing, id: showing.showtimeId })) }} startSort={{ index: 3, down: true }}
       columns={[
-        { label: 'Starts', value: (s) => s.startsAt, text: (s) => formatShort(s.startsAt) },
-        { label: 'Film', value: (s) => s.movieTitle },
-        { label: 'Hall', value: (s) => s.hallName },
+        { label: t('Starts'), value: (s) => s.startsAt, text: (s) => formatShort(s.startsAt) },
+        { label: t('Film'), value: (s) => s.movieTitle },
+        { label: t('Hall'), value: (s) => s.hallName },
         {
-          label: 'Filled', value: (s) => percent(s.soldSeats, s.capacity), text: (s) => `${percent(s.soldSeats, s.capacity)}%`,
+          label: t('Filled'), value: (s) => percent(s.soldSeats, s.capacity), text: (s) => `${percent(s.soldSeats, s.capacity)}%`,
           show: (s) => (
             <div className="filled">
               <progress max={s.capacity} value={s.soldSeats} aria-hidden="true" />
-              <span><strong>{percent(s.soldSeats, s.capacity)}%</strong> <span className="quiet">{s.soldSeats} of {s.capacity}</span></span>
+              <span><strong>{percent(s.soldSeats, s.capacity)}%</strong> <span className="quiet">{t('{{number}} of {{total}}', { number: s.soldSeats, total: s.capacity })}</span></span>
             </div>
           ),
         },

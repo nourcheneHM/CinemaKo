@@ -1,4 +1,4 @@
-const compare = new Intl.Collator('en', { numeric: true }).compare
+const compare = new Intl.Collator(['fr', 'ar'], { numeric: true }).compare
 
 /** What a column shows as text, which is also what a search looks through. */
 export const textOf = (column, row) => String((column.text ?? column.value)(row) ?? '')

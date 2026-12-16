@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { useEffect, useSyncExternalStore } from 'react'
 import { api, getToken, subscribe as onToken } from './api.js'
 import { toast } from './toast.js'
@@ -56,7 +57,7 @@ export async function saveFilm(id, saved, canUndo = true) {
       change(!saved)
       throw error
     })
-    toast(saved ? 'Added to watchlist' : 'Removed from watchlist', canUndo ? { name: 'Undo', run: () => saveFilm(id, !saved, false) } : undefined)
+    toast(saved ? t('Added to watchlist') : t('Removed from watchlist'), canUndo ? { name: t('Undo'), run: () => saveFilm(id, !saved, false) } : undefined)
   } catch (error) {
     toast(error.message)
   }

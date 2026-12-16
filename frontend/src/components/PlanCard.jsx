@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -5,6 +6,7 @@ import { api } from '../api.js'
 import { startsIn } from '../diary.js'
 import { formatDay, formatRange, formatTime } from '../format.js'
 import { useAction, useFile, useSecondsLeft } from '../hooks.js'
+import { mark } from '../i18n.js'
 import { DIRECTIONS_URL } from '../site.js'
 import { toast } from '../toast.js'
 import { Backdrop, backdropUrl } from './Artwork.jsx'
@@ -12,8 +14,7 @@ import { Button } from './Button.jsx'
 import Icon from './Icon.jsx'
 import Status, { Skeleton } from './Status.jsx'
 
-const NOTES = { EVENT: 'Event', HIRE: 'Your private hire', WAITLIST: 'Waitlist' }
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`
+const NOTES = { EVENT: mark('Event'), HIRE: mark('Your private hire'), WAITLIST: mark('Waitlist') }
 
 /** A film from the watchlist on the day it comes out: only the outline of a plan. */
 export function GhostCard({ plan }) {
@@ -21,9 +22,9 @@ export function GhostCard({ plan }) {
     <Link className="ghost" to={`/movies/${plan.movieId}`}>
       <Backdrop movie={plan} />
       <span className="plan-text">
-        <span>On your watchlist</span>
+        <span>{t('On your watchlist')}</span>
         <strong className="display">{plan.title}</strong>
-        <span>Release day</span>
+        <span>{t('Release day')}</span>
       </span>
     </Link>
   )
@@ -38,7 +39,7 @@ export default function PlanCard({ plan, onTicket, onCancelHire, onChange }) {
   const left = useSecondsLeft(plan.startsAt)
   const isOver = useSecondsLeft(plan.endsAt) === 0
   const isBooking = kind === 'BOOKING' || kind === 'EVENT'
-  const title = plan.title ?? 'Private hire'
+  const title = plan.title ?? t('Private hire')
 
   // The side that had the focus can't be used any more
   useEffect(() => {
@@ -52,19 +53,19 @@ export default function PlanCard({ plan, onTicket, onCancelHire, onChange }) {
         <button type="button" ref={front} className="plan-front" inert={!!turned} onClick={() => setTurned(true)}>
           {backdropUrl(plan) ? <Backdrop movie={plan} /> : <span className="plan-curtain" />}
           <span className="plan-text">
-            {NOTES[kind] && <span>{NOTES[kind]}</span>}
+            {NOTES[kind] && <span>{t(NOTES[kind])}</span>}
             <strong className="display">{plan.title ?? plan.hallName}</strong>
-            <span className="plan-time">{formatTime(plan.startsAt)}{kind === 'HIRE' && ` to ${formatTime(plan.endsAt)}`}</span>
+            <span className="plan-time">{kind === 'HIRE' ? t('{{from}} to {{to}}', { from: formatTime(plan.startsAt), to: formatTime(plan.endsAt) }) : formatTime(plan.startsAt)}</span>
             {plan.title && <span>{plan.hallName}</span>}
             <span className="plan-facts">
-              {isBooking && count(plan.people, 'seat', 'seats')}
-              {kind === 'HIRE' && count(plan.people, 'guest', 'guests')}
-              {kind === 'WAITLIST' && (plan.position ? `Number ${plan.position} in line` : 'A seat came free')}
-              {plan.snacks && <><Icon name="snack" /><span className="sr-only">, with snacks</span></>}
+              {isBooking && t('{{count}} seats', { count: plan.people })}
+              {kind === 'HIRE' && t('{{count}} guests', { count: plan.people })}
+              {kind === 'WAITLIST' && (plan.position ? t('Number {{place}} in line', { place: plan.position }) : t('A seat came free'))}
+              {plan.snacks && <><Icon name="snack" /><span className="sr-only">{t('with snacks')}</span></>}
             </span>
           </span>
           <span className="stub-place">
-            <span>{isOver ? 'Finished' : 'Showing now'}</span>
+            <span>{isOver ? t('Finished') : t('Showing now')}</span>
             {/* Torn off at the start, if someone is looking */}
             <AnimatePresence initial={false}>
               {left > 0 && (
@@ -74,13 +75,13 @@ export default function PlanCard({ plan, onTicket, onCancelHire, onChange }) {
               )}
             </AnimatePresence>
           </span>
-          <span className="sr-only">. Turn the card over</span>
+          <span className="sr-only">{t('Turn the card over')}</span>
         </button>
         <div className="plan-back" inert={!turned}>
-          <Button ref={back} className="round plain plan-turn" aria-label={`Turn ${title} back`} onClick={() => setTurned(false)}><Icon name="back" /></Button>
+          <Button ref={back} className="round plain plan-turn" aria-label={`${t('Turn the card back')}: ${title}`} onClick={() => setTurned(false)}><Icon name="back" /></Button>
           {isBooking && <Code plan={plan} wanted={turned !== null} />}
           {kind === 'HIRE' && <p><strong>{plan.hallName}</strong><br />{formatRange(plan.startsAt, plan.endsAt)}</p>}
-          {kind === 'WAITLIST' && <p>{plan.position ? 'We’ll email you when a seat comes free.' : 'We emailed you about a free seat. Be quick, we can’t keep it for you.'}</p>}
+          {kind === 'WAITLIST' && <p>{plan.position ? t('We’ll email you when a seat comes free.') : t('We emailed you about a free seat. Be quick, we can’t keep it for you.')}</p>}
           <Actions plan={plan} wanted={turned !== null} canCancel={left > 0} onTicket={onTicket} onCancelHire={onCancelHire} onChange={onChange} />
         </div>
       </div>
@@ -92,10 +93,10 @@ function Code({ plan, wanted }) {
   const image = useFile(wanted ? `/bookings/${plan.id}/ticket` : null)
   return (
     <div className="plan-code">
-      {wanted && <Status of={image} loading="Loading your code…"><Skeleton className="plan-qr" /></Status>}
-      {image.url && <img className="plan-qr" src={image.url} width="240" height="240" alt="Ticket QR code" />}
-      {plan.ticketUsedAt && <p>Ticket used</p>}
-      {plan.pickupCode && <p>{plan.snacksCollectedAt ? 'Snacks picked up' : <>Snack code <strong>{plan.pickupCode}</strong></>}</p>}
+      {wanted && <Status of={image} loading={t('Loading your code…')}><Skeleton className="plan-qr" /></Status>}
+      {image.url && <img className="plan-qr" src={image.url} width="240" height="240" alt={t('Ticket QR code')} />}
+      {plan.ticketUsedAt && <p>{t('Ticket used')}</p>}
+      {plan.pickupCode && <p>{plan.snacksCollectedAt ? t('Snacks picked up') : <>{t('Snack code')} <strong>{plan.pickupCode}</strong></>}</p>}
     </div>
   )
 }
@@ -107,18 +108,18 @@ function Actions({ plan, wanted, canCancel, onTicket, onCancelHire, onChange }) 
   const calendar = useFile(wanted && !isWaiting ? `/${isHire ? 'hall-requests' : 'bookings'}/${id}/calendar` : null)
   const leave = useAction(async () => {
     await api(`/showtimes/${plan.showtimeId}/waitlist`, { method: 'DELETE' })
-    toast('You left the waitlist.')
+    toast(t('You left the waitlist.'))
     onChange()
   })
   return (
     <ul className="plan-actions">
-      {!isHire && !isWaiting && <li><button type="button" onClick={() => onTicket(id)}><Icon name="ticket" /> Open ticket</button></li>}
-      {isWaiting && <li><Link to={`/movies/${plan.movieId}/showtimes/${plan.showtimeId}`}><Icon name="ticket" /> See the seats</Link></li>}
-      {calendar.url && <li><a href={calendar.url} download={`cinemako-${isHire ? 'hire-' : ''}${id}.ics`}><Icon name="calendar" /> Add to calendar</a></li>}
+      {!isHire && !isWaiting && <li><button type="button" onClick={() => onTicket(id)}><Icon name="ticket" /> {t('Open ticket')}</button></li>}
+      {isWaiting && <li><Link to={`/movies/${plan.movieId}/showtimes/${plan.showtimeId}`}><Icon name="ticket" /> {t('See the seats')}</Link></li>}
+      {calendar.url && <li><a href={calendar.url} download={`cinemako-${isHire ? 'hire-' : ''}${id}.ics`}><Icon name="calendar" /> {t('Add to calendar')}</a></li>}
       {calendar.error && <li role="alert">{calendar.error.message}</li>}
-      <li><a href={DIRECTIONS_URL} target="_blank" rel="noreferrer"><Icon name="pin" /> Get directions<span className="sr-only"> (opens a new tab)</span></a></li>
-      {isHire && canCancel && <li><button type="button" onClick={() => onCancelHire(plan)}><Icon name="close" /> Cancel hire</button></li>}
-      {isWaiting && <li><button type="button" disabled={leave.busy} onClick={leave.run}><Icon name="close" /> Leave waitlist</button></li>}
+      <li><a href={DIRECTIONS_URL} target="_blank" rel="noreferrer"><Icon name="pin" /> {t('Get directions')}<span className="sr-only"> {t('(opens a new tab)')}</span></a></li>
+      {isHire && canCancel && <li><button type="button" onClick={() => onCancelHire(plan)}><Icon name="close" /> {t('Cancel hire')}</button></li>}
+      {isWaiting && <li><button type="button" disabled={leave.busy} onClick={leave.run}><Icon name="close" /> {t('Leave the waitlist')}</button></li>}
       {leave.error && <li role="alert">{leave.error}</li>}
     </ul>
   )

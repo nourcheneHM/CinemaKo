@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -24,9 +25,9 @@ export default function HeartButton({ film, withText = false, onLogin }) {
   }
 
   return (
-    <Button className={withText ? 'heart' : 'heart round'} aria-pressed={saved} aria-label={`Save to watchlist: ${film.title}`} onClick={press}>
+    <Button className={withText ? 'heart' : 'heart round'} aria-pressed={saved} aria-label={`${t('Save to watchlist')}: ${film.title}`} onClick={press}>
       <motion.span key={pops} initial={pops ? { scale: 0.4 } : false} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 12 }}><Icon name="heart" /></motion.span>
-      {withText && 'Save to watchlist'}
+      {withText && t('Save to watchlist')}
     </Button>
   )
 }

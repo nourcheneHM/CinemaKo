@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { useState } from 'react'
 import { api } from '../api.js'
 import { toLocalInput } from '../format.js'
@@ -5,6 +6,7 @@ import { useAction, useFetch } from '../hooks.js'
 import { Button } from './Button.jsx'
 import Field from './Field.jsx'
 import Status from './Status.jsx'
+import { comma } from '../i18n.js'
 
 export default function HireForm({ onSent }) {
   const halls = useFetch('/halls')
@@ -26,14 +28,14 @@ export default function HireForm({ onSent }) {
   if (!halls.data) return <Status of={halls} />
   return (
     <form onSubmit={(event) => { event.preventDefault(); submit.run(new FormData(event.target)) }}>
-      <Field label="Hall" name="hallId" type="select" required
-        options={halls.data.map((hall) => [hall.id, `${hall.name}, ${hall.capacity} seats`])} />
-      <Field label="Starts" name="startsAt" type="datetime-local" min={now} required />
-      <Field label="Ends" name="endsAt" type="datetime-local" min={now} required />
-      <Field label="Number of guests" name="guestCount" type="number" min={1} max={1000} required />
-      <Field label="What are you planning? (optional)" name="message" type="textarea" maxLength={2000} />
+      <Field label={t('Hall')} name="hallId" type="select" required
+        options={halls.data.map((hall) => [hall.id, `${hall.name}${comma()}${t('{{count}} seats', { count: hall.capacity })}`])} />
+      <Field label={t('Starts')} name="startsAt" type="datetime-local" min={now} required />
+      <Field label={t('Ends')} name="endsAt" type="datetime-local" min={now} required />
+      <Field label={t('Number of guests')} name="guestCount" type="number" min={1} max={1000} required />
+      <Field label={t('What are you planning? (optional)')} name="message" type="textarea" maxLength={2000} />
       {submit.error && <p className="notice error" role="alert">{submit.error}</p>}
-      <Button type="submit" className="primary" disabled={submit.busy}>Send request</Button>
+      <Button type="submit" className="primary" disabled={submit.busy}>{t('Send request')}</Button>
     </form>
   )
 }

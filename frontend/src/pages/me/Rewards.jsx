@@ -1,3 +1,5 @@
+import { t } from 'i18next'
+import { Trans } from 'react-i18next'
 import { BadgeGuide, BadgeRow } from '../../components/Badges.jsx'
 import Status, { Skeleton } from '../../components/Status.jsx'
 import { tierOf } from '../../diary.js'
@@ -11,22 +13,22 @@ export default function Rewards({ profile, loyalty, diary }) {
     <>
       <section className={`member ${tier}`} aria-labelledby="member">
         <div className="member-card">
-          <h2 id="member" className="display">{tier} member</h2>
-          <p className="member-points"><strong className="display">{points}</strong> {points === 1 ? 'point' : 'points'}</p>
-          <p>{profile.data?.name ?? 'CinemaKo member'}<br />No. {memberNumber}</p>
+          <h2 id="member" className="display">{t('{{tier}} member', { tier: t(tier) })}</h2>
+          <p className="member-points"><Trans i18nKey="<b>{{count}}</b> points" count={points} components={{ b: <strong className="display" /> }} /></p>
+          <p>{profile.data?.name ?? t('CinemaKo member')}<br />{t('No. {{number}}', { number: memberNumber })}</p>
           <BadgeRow seen={diary.data} />
         </div>
         <div className="member-text">
-          <p>You get 1 point for every dinar you pay. {freeSnackPoints} points buy a free snack, which you choose while you book.</p>
-          <progress max={freeSnackPoints} value={Math.min(points, freeSnackPoints)} aria-label="Points towards a free snack" />
+          <p>{t('You get 1 point for every dinar you pay. {{count}} points buy a free snack, which you choose while you book.', { count: freeSnackPoints })}</p>
+          <progress max={freeSnackPoints} value={Math.min(points, freeSnackPoints)} aria-label={t('Points towards a free snack')} />
           <p className="quiet">
-            {points >= freeSnackPoints ? 'You have enough for a free snack.' : `${freeSnackPoints - points} more to your next free snack.`}
+            {points >= freeSnackPoints ? t('You have enough for a free snack.') : t('{{count}} more points to your next free snack.', { count: freeSnackPoints - points })}
           </p>
-          <p>{next ? `See ${next.left} more ${next.left === 1 ? 'film' : 'films'} with us to become a ${next.name} member.` : 'Gold is as high as it goes. Thank you for coming so often.'}</p>
+          <p>{next ? t('See {{count}} more films with us to become a {{tier}} member.', { count: next.left, tier: t(next.name) }) : t('Gold is as high as it goes. Thank you for coming so often.')}</p>
         </div>
       </section>
       <section aria-labelledby="badges">
-        <h2 id="badges">Badges</h2>
+        <h2 id="badges">{t('Badges')}</h2>
         <BadgeGuide seen={diary.data} />
       </section>
     </>

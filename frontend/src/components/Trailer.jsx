@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { useEffect, useRef, useState } from 'react'
 import { youtubeId } from '../format.js'
 import { Button } from './Button.jsx'
@@ -10,11 +11,11 @@ export function TrailerButton({ movie, className }) {
   const [open, setOpen] = useState(false)
   const id = youtubeId(movie.trailerUrl)
   if (!movie.trailerUrl) return null
-  if (!id) return <a className="button" href={movie.trailerUrl} target="_blank" rel="noreferrer">Watch the trailer (opens a new tab)</a>
+  if (!id) return <a className="button" href={movie.trailerUrl} target="_blank" rel="noreferrer">{t('Watch the trailer (opens a new tab)')}</a>
   return (
     <>
-      <Button className={className} onClick={() => setOpen(true)}><PlayIcon /> Watch the trailer</Button>
-      {open && <TrailerDialog id={id} title={`Trailer for ${movie.title}`} onClose={() => setOpen(false)} />}
+      <Button className={className} onClick={() => setOpen(true)}><PlayIcon /> {t('Watch the trailer')}</Button>
+      {open && <TrailerDialog id={id} title={t('Trailer for {{title}}', { title: movie.title })} onClose={() => setOpen(false)} />}
     </>
   )
 }
@@ -37,7 +38,7 @@ function TrailerDialog({ id, title, onClose }) {
     // A click on the dialog itself is a click on the dark area around the film
     <dialog ref={dialog} className="trailer-dialog" aria-label={title} tabIndex={-1} onClose={onClose}
       onKeyDown={(event) => { tabbed.current = event.key === 'Tab' }} onClick={(event) => event.target === dialog.current && dialog.current.close()}>
-      <Button className="round" aria-label="Close the trailer" onClick={() => dialog.current.close()}><Icon name="close" /></Button>
+      <Button className="round" aria-label={t('Close the trailer')} onClick={() => dialog.current.close()}><Icon name="close" /></Button>
       <iframe src={`${YOUTUBE}/embed/${id}?autoplay=1&rel=0`} title={title} onPointerEnter={() => { tabbed.current = false }}
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen" />
     </dialog>

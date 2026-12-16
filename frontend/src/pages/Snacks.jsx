@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api.js'
@@ -11,6 +12,7 @@ import Status, { Empty, Skeleton } from '../components/Status.jsx'
 import Stepper from '../components/Stepper.jsx'
 import { price } from '../format.js'
 import { useAction, useFetch } from '../hooks.js'
+import { mark, stored } from '../i18n.js'
 import { changeQuantity, MAX_OF_EACH, orderOf } from '../snacks.js'
 
 /** Between the seats and the payment. Skipping it is fine. */
@@ -55,40 +57,41 @@ function SnackStep({ held, secondsLeft }) {
   const freeChoices = menu.data?.filter((snack) => snack.kind === 'SNACK') ?? []
   const next = (
     <Button className="primary" disabled={save.busy} onClick={() => navigate(`/checkout/${held.id}`)}>
-      {booking.snacks.length ? 'Continue to payment' : 'Continue without snacks'}
+      {booking.snacks.length ? t('Continue to payment') : t('Continue without snacks')}
     </Button>
   )
 
   return (
     <div className="booking">
-      <title>Snacks | CinemaKo</title>
-      <Breadcrumbs trail={[['Home', '/'], ['Tickets', '/me/tickets']]} page="Snacks" />
+      <title>{`${t('Snacks')} | CinemaKo`}</title>
+      <Breadcrumbs trail={[[mark('Tickets'), '/me/tickets']]} page={t('Snacks')} />
       <Stepper current={2} links={[`/movies/${held.movieId}`, `/movies/${held.movieId}/showtimes/${held.showtimeId}`]} />
       <div className="booking-main">
-        <h1>Add something to eat?</h1>
+        <h1>{t('Add something to eat?')}</h1>
         <Countdown seconds={secondsLeft} />
         {booking.checkoutStarted ? (
-          <p className="notice">You already opened the payment page, so your snacks are fixed. To change them, give up these seats on the next step and start again.</p>
+          <p className="notice">{t('You already opened the payment page, so your snacks are fixed. To change them, give up these seats on the next step and start again.')}</p>
         ) : (
           <>
-            <p className="quiet">You pay for everything together. At the counter, show the pickup code on your ticket.</p>
+            <p className="quiet">{t('You pay for everything together. At the counter, show the pickup code on your ticket.')}</p>
             <Status of={menu}><Skeleton className="skeleton-row" lines={3} /></Status>
-            {menu.data?.length === 0 && <Empty icon="snack" title="The snack counter is closed">Continue to pay for your seats.</Empty>}
+            {menu.data?.length === 0 && <Empty icon="snack" title={t('The snack counter is closed')}>{t('Continue to pay for your seats.')}</Empty>}
             <ul className="menu">
               {menu.data?.map((snack) => {
                 const quantity = order.quantities[snack.id] ?? 0
+                const name = stored(snack.name)
                 return (
                   <li key={snack.id} className={quantity ? 'is-chosen' : ''}>
                     <div className="menu-picture">{snack.imageUrl && <img src={snack.imageUrl} alt="" loading="lazy" />}</div>
                     <div className="menu-text">
-                      <h2>{snack.name}</h2>
-                      <p className="quiet">{snack.description}</p>
+                      <h2>{name}</h2>
+                      <p className="quiet">{stored(snack.description)}</p>
                     </div>
                     <strong>{price(snack.price)}</strong>
-                    <div className="quantity" role="group" aria-label={snack.name}>
-                      <Button className="round" aria-label={`One less ${snack.name}`} disabled={quantity === 0} onClick={() => change(changeQuantity(order, snack.id, -1))}>−</Button>
-                      <output aria-label={`Number of ${snack.name}`}>{quantity}</output>
-                      <Button className="round" aria-label={`One more ${snack.name}`} disabled={quantity === MAX_OF_EACH} onClick={() => change(changeQuantity(order, snack.id, 1))}>+</Button>
+                    <div className="quantity" role="group" aria-label={name}>
+                      <Button className="round" aria-label={t('One less: {{name}}', { name })} disabled={quantity === 0} onClick={() => change(changeQuantity(order, snack.id, -1))}>−</Button>
+                      <output aria-label={t('How many: {{name}}', { name })}>{quantity}</output>
+                      <Button className="round" aria-label={t('One more: {{name}}', { name })} disabled={quantity === MAX_OF_EACH} onClick={() => change(changeQuantity(order, snack.id, 1))}>+</Button>
                     </div>
                   </li>
                 )
@@ -96,20 +99,20 @@ function SnackStep({ held, secondsLeft }) {
             </ul>
             {points >= cost && freeChoices.length > 0 && (
               <div className="free-snack">
-                <Field label="Your free snack" type="select" value={order.freeSnackId ?? ''} hint={`You have ${points} points. A free snack takes ${cost}.`}
-                  options={[['', 'Keep my points'], ...freeChoices.map((snack) => [snack.id, snack.name])]}
+                <Field label={t('Your free snack')} type="select" value={order.freeSnackId ?? ''} hint={t('You have {{count}} points. A free snack takes {{cost}}.', { count: points, cost })}
+                  options={[['', t('Keep my points')], ...freeChoices.map((snack) => [snack.id, stored(snack.name)])]}
                   onChange={(event) => change({ ...order, freeSnackId: event.target.value ? Number(event.target.value) : null })} />
               </div>
             )}
           </>
         )}
       </div>
-      <aside className="panel" aria-label="Your booking">
+      <aside className="panel" aria-label={t('Your booking')}>
         <BookingSummary booking={booking} />
         {save.error && <p className="notice error" role="alert">{save.error}</p>}
         {next}
       </aside>
-      <div className="phone-bar"><p>Total <strong>{price(booking.total)}</strong></p>{next}</div>
+      <div className="phone-bar"><p>{t('Total')} <strong>{price(booking.total)}</strong></p>{next}</div>
     </div>
   )
 }

@@ -40,34 +40,23 @@ class HallRequestEmails {
 		if (request == null) {
 			return; // deleted in the meantime
 		}
-		String heading = switch (event.step()) {
-			case RECEIVED -> "We received your hall request";
-			case APPROVED -> "Your hall request is approved";
-			case REJECTED -> "We can't host your event this time";
-			case CANCELLED_BY_CUSTOMER -> "Your hall request is cancelled";
-			case CANCELLED_BY_CINEMA -> "We had to cancel your private hire";
-		};
-		String paragraph = switch (event.step()) {
-			case RECEIVED -> "We'll check whether the hall is free and email you our answer.";
-			case APPROVED -> "The hall is reserved for you at the time below.";
-			case REJECTED -> "We had to turn down your request for the time below. You can send a new one for another time or hall.";
-			case CANCELLED_BY_CUSTOMER -> "You cancelled it, so the hall is no longer reserved for you. You can send a new request at any time.";
-			case CANCELLED_BY_CINEMA -> "We're sorry: the hall is no longer reserved for you at the time below. You can send a new request for another time or hall.";
-		};
-		var details = new ArrayList<>(List.of(new Detail("Hall", request.hallName()),
-				new Detail("From", Formats.dayAndTime(request.startsAt())),
-				new Detail("Until", Formats.dayAndTime(request.endsAt())),
-				new Detail("Guests", String.valueOf(request.guestCount())),
-				new Detail("Request", request.id().toString())));
+		var formats = Formats.of(request.language());
+		String heading = formats.text("hire." + event.step() + ".heading");
+		var details = new ArrayList<>(List.of(new Detail(formats.text("label.hall"), request.hallName()),
+				new Detail(formats.text("label.from"), formats.dayAndTime(request.startsAt())),
+				new Detail(formats.text("label.until"), formats.dayAndTime(request.endsAt())),
+				new Detail(formats.text("label.guests"), String.valueOf(request.guestCount())),
+				new Detail(formats.text("label.request"), request.id().toString())));
 		// Their own cancellation isn't an answer from us, so an older note doesn't belong in it
 		if (request.adminNote() != null && event.step() != Step.CANCELLED_BY_CUSTOMER) {
-			details.add(new Detail("Note from us", request.adminNote()));
+			details.add(new Detail(formats.text("label.note"), request.adminNote()));
 		}
 		var link = switch (event.step()) {
-			case RECEIVED, APPROVED -> new Link("See your requests", frontendUrl + "/me/hire");
-			default -> new Link("Send a new request", frontendUrl + "/private-hire");
+			case RECEIVED, APPROVED -> new Link(formats.text("hire.link"), frontendUrl + "/me/hire");
+			default -> new Link(formats.text("hire.newLink"), frontendUrl + "/private-hire");
 		};
-		mailer.send(new Email(request.email(), heading + ": " + request.hallName(), heading, List.of(paragraph), details, link));
+		mailer.send(new Email(request.email(), formats, formats.text("format.label", heading, request.hallName()), heading,
+				List.of(formats.text("hire." + event.step() + ".text")), details, link));
 	}
 
 }

@@ -69,21 +69,40 @@ class AccountTests extends BookingTestBase {
 			.andExpect(jsonPath("$.email").value(ALICE)).andExpect(jsonPath("$.language").value("en"))
 			.andExpect(jsonPath("$.passwordHash").doesNotExist());
 
-		call("PUT", "/api/me", token, Map.of("name", " Alice B ", "phone", "+216 20 000 000", "language", "fr"))
+		call("PUT", "/api/me", token, Map.of("name", " Alice B ", "phone", "+216 20 000 000"))
 			.andExpect(status().isOk());
 		call("GET", "/api/me", token, Map.of()).andExpect(jsonPath("$.name").value("Alice B"))
-			.andExpect(jsonPath("$.phone").value("+216 20 000 000")).andExpect(jsonPath("$.language").value("fr"));
+			.andExpect(jsonPath("$.phone").value("+216 20 000 000"));
 
 		call("GET", "/api/me", null, Map.of()).andExpect(status().isUnauthorized());
 	}
 
 	@Test
 	void profileRejectsInvalidInputAndIgnoresTheEmail() throws Exception {
-		call("PUT", "/api/me", token, Map.of("phone", "call me", "language", "en")).andExpect(status().isBadRequest());
-		call("PUT", "/api/me", token, Map.of("language", "xx")).andExpect(status().isBadRequest());
-		call("PUT", "/api/me", token, Map.of("name", "x".repeat(101), "language", "en")).andExpect(status().isBadRequest());
-		call("PUT", "/api/me", token, Map.of("email", NEW_EMAIL, "language", "en"));
+		call("PUT", "/api/me", token, Map.of("phone", "call me")).andExpect(status().isBadRequest());
+		call("PUT", "/api/me/preferences", token, Map.of("language", "xx")).andExpect(status().isBadRequest());
+		call("PUT", "/api/me", token, Map.of("name", "x".repeat(101))).andExpect(status().isBadRequest());
+		call("PUT", "/api/me", token, Map.of("email", NEW_EMAIL));
 		assertThat(email()).isEqualTo(ALICE);
+	}
+
+	@Test
+	void preferencesAreSavedOneAtATime() throws Exception {
+		call("PUT", "/api/me/preferences", token, Map.of("theme", "dark")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.theme").value("dark")).andExpect(jsonPath("$.language").value("en"));
+		call("PUT", "/api/me/preferences", token, Map.of("language", "ar")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.theme").value("dark")).andExpect(jsonPath("$.language").value("ar"));
+		call("PUT", "/api/me/preferences", token, Map.of("theme", "pink")).andExpect(status().isBadRequest());
+		call("PUT", "/api/me/preferences", null, Map.of("theme", "dark")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void newAccountsAreFrenchUnlessTheySayOtherwise() throws Exception {
+		String french = token(register("acct-test-fr@test.local", PASSWORD));
+		call("GET", "/api/me", french, Map.of()).andExpect(jsonPath("$.language").value("fr")).andExpect(jsonPath("$.theme").value("system"));
+		String arabic = token(call("POST", "/api/auth/register", null,
+				Map.of("email", "acct-test-ar@test.local", "password", PASSWORD, "language", "ar", "theme", "light")));
+		call("GET", "/api/me", arabic, Map.of()).andExpect(jsonPath("$.language").value("ar")).andExpect(jsonPath("$.theme").value("light"));
 	}
 
 	// Email
@@ -276,7 +295,7 @@ class AccountTests extends BookingTestBase {
 		long paid = booking;
 		aliceHolds(seats.get(4));
 		long held = booking;
-		call("PUT", "/api/me", token, Map.of("name", "Alice", "phone", "20000000", "language", "fr"));
+		call("PUT", "/api/me", token, Map.of("name", "Alice", "phone", "20000000"));
 		insertRequest("PENDING");
 		long approved = insertRequest("APPROVED");
 

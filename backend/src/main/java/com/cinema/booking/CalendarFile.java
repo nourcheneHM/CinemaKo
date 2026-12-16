@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 
 import com.cinema.booking.BookingRepository.BookingRow;
 import com.cinema.booking.BookingRepository.SeatRow;
+import com.cinema.mail.Formats;
 
 /** A paid booking or an approved hire as an iCalendar file (RFC 5545), which every calendar app can open. */
 public final class CalendarFile {
@@ -31,7 +32,7 @@ public final class CalendarFile {
 		String seatNames = seats.stream().map(seat -> seat.rowLabel() + seat.number()).collect(Collectors.joining(", "));
 		return of("booking-" + booking.id(), booking.startsAt(), booking.startsAt().plus(Duration.ofMinutes(booking.durationMinutes())),
 				booking.movieTitle(), booking.hallName(),
-				"Seats: " + seatNames + "\nShow your QR code at the entrance. Booking " + booking.id() + ".");
+				Formats.of(booking.language()).text("calendar.booking", seatNames, booking.id()));
 	}
 
 	/** id stays the same for every download, so opening the file twice doesn't add it twice. */

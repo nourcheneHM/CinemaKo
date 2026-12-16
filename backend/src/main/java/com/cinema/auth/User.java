@@ -18,6 +18,8 @@ public class User {
 	// Lower case, like the language codes the website uses
 	public enum Language { en, fr, ar }
 
+	public enum Theme { system, light, dark }
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -34,7 +36,10 @@ public class User {
 	private String phone;
 
 	@Enumerated(EnumType.STRING)
-	private Language language = Language.en;
+	private Language language = Language.fr;
+
+	@Enumerated(EnumType.STRING)
+	private Theme theme = Theme.system;
 
 	private int tokenVersion;
 
@@ -83,10 +88,19 @@ public class User {
 		return language;
 	}
 
-	void updateProfile(String name, String phone, Language language) {
+	Theme getTheme() {
+		return theme;
+	}
+
+	/** What is null stays as it is. */
+	void setPreferences(Language language, Theme theme) {
+		this.language = language == null ? this.language : language;
+		this.theme = theme == null ? this.theme : theme;
+	}
+
+	void updateProfile(String name, String phone) {
 		this.name = name;
 		this.phone = phone;
-		this.language = language;
 	}
 
 	int getTokenVersion() {
@@ -102,7 +116,8 @@ public class User {
 	void anonymise() {
 		email = "deleted-" + id + Mailer.NO_MAILBOX;
 		passwordHash = "deleted";
-		updateProfile(null, null, Language.en);
+		updateProfile(null, null);
+		setPreferences(Language.fr, Theme.system);
 		endAllLogins();
 	}
 

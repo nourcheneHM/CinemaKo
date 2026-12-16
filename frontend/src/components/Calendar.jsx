@@ -1,9 +1,12 @@
+import { t } from 'i18next'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
+import { Trans } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { addDays, addMonths, dayKey, monthDays, parseDay } from '../diary.js'
-import { formatDay, formatTime } from '../format.js'
+import { dateFormat, formatDay, formatTime } from '../format.js'
 import { useFetch, useProgramme } from '../hooks.js'
+import { comma, forward, mark } from '../i18n.js'
 import { monday } from '../schedule.js'
 import { CONTACT } from '../site.js'
 import { toast } from '../toast.js'
@@ -17,13 +20,11 @@ import PlanCard, { GhostCard } from './PlanCard.jsx'
 import Status, { Skeleton } from './Status.jsx'
 import Ticket from './Ticket.jsx'
 
-const KINDS = { BOOKING: 'Film', EVENT: 'Event', HIRE: 'Private hire', WAITLIST: 'Waitlist', WATCHLIST: 'Release on your watchlist' }
-const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short' })
-const dates = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' })
-const month = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
+const KINDS = { BOOKING: mark('Film'), EVENT: mark('Event'), HIRE: mark('Private hire'), WAITLIST: mark('Waitlist'), WATCHLIST: mark('Release on your watchlist') }
+const weekday = (day) => dateFormat({ weekday: 'short' }).format(day)
 const NEWEST_SEEN = 'newestBookingSeen'
 
-const planName = (plan) => `${KINDS[plan.kind]}: ${plan.title ?? plan.hallName}${plan.kind === 'WATCHLIST' ? '' : ` at ${formatTime(plan.startsAt)}`}`
+const planName = (plan) => `${t(KINDS[plan.kind])}: ${plan.title ?? plan.hallName}${plan.kind === 'WATCHLIST' ? '' : `, ${formatTime(plan.startsAt)}`}`
 
 /** My week. The day and the view are in the address, so coming back from a film returns here. */
 export default function Calendar({ bookings, requests }) {
@@ -55,26 +56,27 @@ export default function Calendar({ bookings, requests }) {
   return (
     <section className="calendar" aria-labelledby="calendar">
       <div className="calendar-head">
-        <h2 id="calendar" className="display" aria-live="polite">{isMonth ? month.format(date) : dates.formatRange(start, days[6])}</h2>
+        <h2 id="calendar" className="display" aria-live="polite">{isMonth ? dateFormat({ month: 'long', year: 'numeric' }).format(date) : dateFormat({ day: 'numeric', month: 'long' }).formatRange(start, days[6])}</h2>
         <div className="calendar-tools">
-          <Button className="round" aria-label={`Previous ${unit}`} onClick={() => move(-1)}><Icon name="back" /></Button>
-          <Button onClick={() => go(today)}>Today</Button>
-          <Button className="round is-next" aria-label={`Next ${unit}`} onClick={() => move(1)}><Icon name="back" /></Button>
+          <Button className="round" aria-label={isMonth ? t('Previous month') : t('Previous week')} onClick={() => move(-1)}><Icon name="back" /></Button>
+          <Button onClick={() => go(today)}>{t('Today')}</Button>
+          <Button className="round is-next" aria-label={isMonth ? t('Next month') : t('Next week')} onClick={() => move(1)}><Icon name="back" /></Button>
         </div>
-        <div className="switch" role="group" aria-label="View">
-          <Button aria-pressed={!isMonth} onClick={() => go(date, false)}>Week</Button>
-          <Button aria-pressed={isMonth} onClick={() => go(date, true)}>Month</Button>
+        <div className="switch" role="group" aria-label={t('View')}>
+          <Button aria-pressed={!isMonth} onClick={() => go(date, false)}>{t('Week')}</Button>
+          <Button aria-pressed={isMonth} onClick={() => go(date, true)}>{t('Month')}</Button>
         </div>
       </div>
       {plans.error && <Status of={plans} />}
       <div className="calendar-page" {...swipe}>
-        <motion.div key={`${unit} ${dayKey(start)}`} initial={{ opacity: 0, x: direction * 48 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}>
+        <motion.div key={`${unit} ${dayKey(start)}`} initial={{ opacity: 0, x: direction * 48 * forward() }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}>
           {isMonth ? <Month {...shared} date={date} onOpen={(day) => go(day, false)} />
             : <Week {...shared} cards={{ onTicket: setTicketId, onCancelHire: setCancelling, onChange: plans.reload }} />}
         </motion.div>
       </div>
-      <p className="quiet">Paid tickets can’t be cancelled online. If your plans change, call us on <a href={`tel:${CONTACT.phone.replaceAll(' ', '')}`}>{CONTACT.phone}</a>.</p>
-      {booking && <Dialog title="Your ticket" className="ticket-dialog" onClose={() => setTicketId(null)}><Ticket booking={booking} /></Dialog>}
+      <p className="quiet"><Trans i18nKey="Paid tickets can’t be cancelled online. If your plans change, call us on <a>{{phone}}</a>." values={{ phone: CONTACT.phone }}
+        components={{ a: <a href={`tel:${CONTACT.phone.replaceAll(' ', '')}`} dir="ltr" /> }} /></p>
+      {booking && <Dialog title={t('Your ticket')} className="ticket-dialog" onClose={() => setTicketId(null)}><Ticket booking={booking} /></Dialog>}
       {cancelling && <CancelHire request={{ ...cancelling, status: 'APPROVED' }} onClose={() => setCancelling(null)} onDone={() => { plans.reload(); requests.reload() }} />}
       {party && <Confetti onDone={() => setParty(false)} />}
     </section>
@@ -93,13 +95,13 @@ function Week({ days, byDay, today, isLoaded, cards }) {
         const plans = byDay.get(key) ?? []
         return (
           <li key={key} className={`my-day ${isToday ? 'is-today' : ''} ${isPast && !plans.length ? 'is-past-free' : ''}`}>
-            <h3 aria-label={formatDay(day) + (isToday ? ', today' : '')}>
-              <span>{isToday ? 'Today' : weekday.format(day)}</span> <strong className="display">{day.getDate()}</strong>
+            <h3 aria-label={formatDay(day) + (isToday ? `, ${t('today')}` : '')}>
+              <span>{isToday ? t('Today') : weekday(day)}</span> <strong className="display">{day.getDate()}</strong>
             </h3>
             {!isLoaded && !isPast && <Skeleton className="skeleton-plan" />}
             {plans.map((plan) => (plan.kind === 'WATCHLIST' ? <GhostCard key={`film ${plan.id}`} plan={plan} />
               : <PlanCard key={`${plan.kind} ${plan.id}`} plan={plan} {...cards} />))}
-            {isLoaded && !plans.length && (isPast ? <p className="quiet">Nothing that day</p>
+            {isLoaded && !plans.length && (isPast ? <p className="quiet">{t('Nothing that day')}</p>
               : <Suggestion day={key} films={programme.data?.nowShowing} luck={luck + i} />)}
           </li>
         )
@@ -114,15 +116,15 @@ function Suggestion({ day, films, luck }) {
   const onDay = (film) => film.showtimes.find((showtime) => showtime.startsAt > now && dayKey(new Date(showtime.startsAt)) === day)
   const thatDay = films?.filter(onDay)
   const choice = thatDay?.length ? thatDay : films
-  if (!choice?.length) return <p className="quiet">Nothing planned</p>
+  if (!choice?.length) return <p className="quiet">{t('Nothing planned')}</p>
   const film = choice[luck % choice.length]
   const showtime = onDay(film)
   return (
     <Link className="suggestion" to={showtime ? `/movies/${film.id}/showtimes/${showtime.id}` : `/movies/${film.id}`}>
       <Poster movie={film} />
       <span>
-        <span className="quiet">Nothing planned. Fancy a film?</span>
-        <strong>{film.title}{showtime && `, ${formatTime(showtime.startsAt)}`}</strong>
+        <span className="quiet">{t('Nothing planned. Fancy a film?')}</span>
+        <strong>{film.title}{showtime && `${comma()}${formatTime(showtime.startsAt)}`}</strong>
       </span>
     </Link>
   )
@@ -133,7 +135,7 @@ function Month({ days, byDay, today, date, onOpen }) {
   // One tab stop; the arrow keys move between the days
   const [focused, setFocused] = useState(dayKey(date))
   function onKeyDown(event) {
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key]
+    const step = { ArrowLeft: -forward(), ArrowRight: forward(), ArrowUp: -7, ArrowDown: 7 }[event.key]
     if (!step || event.altKey || event.ctrlKey || event.metaKey) return
     event.preventDefault()
     const next = days[days.findIndex((day) => dayKey(day) === focused) + step]
@@ -141,7 +143,7 @@ function Month({ days, byDay, today, date, onOpen }) {
   }
   return (
     <>
-      <div className="month-names" aria-hidden="true">{days.slice(0, 7).map((day) => <span key={day.getDay()}>{weekday.format(day)}</span>)}</div>
+      <div className="month-names" aria-hidden="true">{days.slice(0, 7).map((day) => <span key={day.getDay()}>{weekday(day)}</span>)}</div>
       <ol className="month" ref={grid} onKeyDown={onKeyDown}>
         {days.map((day) => {
           const key = dayKey(day)
@@ -150,7 +152,7 @@ function Month({ days, byDay, today, date, onOpen }) {
           return (
             <li key={key} className={`${isToday ? 'is-today' : ''} ${day.getMonth() === date.getMonth() ? '' : 'is-outside'}`}>
               <button type="button" data-day={key} tabIndex={key === focused ? 0 : -1} onFocus={() => setFocused(key)} onClick={() => onOpen(day)}
-                aria-current={isToday ? 'date' : undefined} aria-label={[formatDay(day), ...(plans.length ? plans.map(planName) : ['nothing planned'])].join(', ')}>
+                aria-current={isToday ? 'date' : undefined} aria-label={[formatDay(day), ...(plans.length ? plans.map(planName) : [t('nothing planned')])].join(', ')}>
                 <span className="month-day">{day.getDate()}</span>
                 {plans.map((plan) => <span key={`${plan.kind} ${plan.id}`} className="month-plan"><i className={`dot ${plan.kind}`} /><span>{plan.title ?? plan.hallName}</span></span>)}
               </button>
@@ -158,7 +160,7 @@ function Month({ days, byDay, today, date, onOpen }) {
           )
         })}
       </ol>
-      <ul className="schedule-legend" aria-label="Colours">{Object.entries(KINDS).map(([kind, name]) => <li key={kind}><i className={`dot ${kind}`} /> {name}</li>)}</ul>
+      <ul className="schedule-legend" aria-label={t('Colours')}>{Object.entries(KINDS).map(([kind, name]) => <li key={kind}><i className={`dot ${kind}`} /> {t(name)}</li>)}</ul>
     </>
   )
 }
@@ -170,7 +172,7 @@ function useNewBooking(bookings) {
     const newest = bookings?.filter((booking) => booking.status === 'PAID').sort((a, b) => b.id - a.id)[0]
     if (!newest || newest.id <= Number(localStorage.getItem(NEWEST_SEEN))) return
     localStorage.setItem(NEWEST_SEEN, newest.id)
-    toast(`${newest.movieTitle} is in your calendar, on ${formatDay(newest.startsAt)}.`)
+    toast(t('{{title}} is in your calendar, on {{day}}.', { title: newest.movieTitle, day: formatDay(newest.startsAt) }))
     // oxlint-disable-next-line react/set-state-in-effect -- starts once, when the bookings arrive
     setIsNew(true)
   }, [bookings])
@@ -181,7 +183,7 @@ function useNewBooking(bookings) {
 function useArrowKeys(move) {
   useEffect(() => {
     function onKeyDown(event) {
-      const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+      const step = { ArrowLeft: -forward(), ArrowRight: forward() }[event.key]
       if (!step || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       if (event.target.closest?.('input, select, textarea') || document.querySelector('dialog[open]')) return
       event.preventDefault()
@@ -201,7 +203,7 @@ function useSwipe(move) {
       const x = event.changedTouches[0].clientX - from.current.clientX
       const y = event.changedTouches[0].clientY - from.current.clientY
       from.current = null
-      if (Math.abs(x) > 64 && Math.abs(x) > 2 * Math.abs(y)) move(x < 0 ? 1 : -1)
+      if (Math.abs(x) > 64 && Math.abs(x) > 2 * Math.abs(y)) move(x < 0 ? forward() : -forward())
     },
   }
 }

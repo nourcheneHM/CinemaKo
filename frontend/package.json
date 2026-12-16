@@ -13,10 +13,13 @@
   "dependencies": {
     "@fontsource-variable/big-shoulders": "^5.3.1",
     "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@react-three/fiber": "^9.8.2",
+    "i18next": "^27.2.13",
     "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.3",
     "react-router": "^8.5.4",
     "three": "^0.187.0"
   },

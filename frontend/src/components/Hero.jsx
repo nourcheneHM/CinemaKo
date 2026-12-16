@@ -1,6 +1,8 @@
+import { t } from 'i18next'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import { formatDay, formatDuration, formatTime } from '../format.js'
+import { comma, stored } from '../i18n.js'
 import { Backdrop } from './Artwork.jsx'
 import { Button, ButtonLink } from './Button.jsx'
 import { TrailerButton, TrailerPreview } from './Trailer.jsx'
@@ -15,7 +17,7 @@ export default function Hero({ films }) {
   const showtime = film.showtimes[0]
 
   return (
-    <section className={`hero ${paused || busy ? 'is-paused' : ''}`} aria-roledescription="carousel" aria-label="Now showing"
+    <section className={`hero ${paused || busy ? 'is-paused' : ''}`} aria-roledescription="carousel" aria-label={t('Now showing')}
       onPointerEnter={(event) => event.pointerType === 'mouse' && setBusy(true)} onPointerLeave={() => setBusy(false)}
       onFocus={(event) => event.target.matches(':focus-visible') && setBusy(true)} onBlur={() => setBusy(false)}>
       <AnimatePresence>
@@ -28,14 +30,14 @@ export default function Hero({ films }) {
 
       <div className="hero-content">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={film.id} className="hero-text" role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${films.length}`}
+          <motion.div key={film.id} className="hero-text" role="group" aria-roledescription="slide" aria-label={t('{{number}} of {{total}}', { number: index + 1, total: films.length })}
             initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} transition={{ duration: 0.35 }}>
             <h2 className="display">{film.title}</h2>
-            <p className="hero-meta">{film.genre}, {formatDuration(film.durationMinutes)}</p>
-            <p>{film.description}</p>
+            <p className="hero-meta">{stored(film.genre)}{comma()}{formatDuration(film.durationMinutes)}</p>
+            <p>{stored(film.description)}</p>
             <div className="actions">
               <ButtonLink className="primary" to={`/movies/${film.id}/showtimes/${showtime.id}`}>
-                Book {formatDay(showtime.startsAt)}, {formatTime(showtime.startsAt)}
+                {t('Book {{day}}, {{time}}', { day: formatDay(showtime.startsAt), time: formatTime(showtime.startsAt) })}
               </ButtonLink>
               <TrailerButton movie={film} />
             </div>
@@ -44,7 +46,7 @@ export default function Hero({ films }) {
 
         <div className="hero-controls">
           {!still && (
-            <Button className="round" aria-label={paused ? 'Play the film previews' : 'Pause the film previews'} onClick={() => setPaused(!paused)}>
+            <Button className="round" aria-label={paused ? t('Play the film previews') : t('Pause the film previews')} onClick={() => setPaused(!paused)}>
               <svg className="icon" viewBox="0 0 16 16" aria-hidden="true"><path d={paused ? 'M4 2.5v11l9-5.500z' : 'M3.500 2.500h3v11h-3zM9.500 2.500h3v11h-3z'} /></svg>
             </Button>
           )}

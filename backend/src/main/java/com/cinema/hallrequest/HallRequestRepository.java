@@ -3,6 +3,8 @@ package com.cinema.hallrequest;
 import java.time.Instant;
 import java.util.List;
 
+import com.cinema.auth.User.Language;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -11,7 +13,7 @@ interface HallRequestRepository extends JpaRepository<HallRequest, Long> {
 
 	/** name is the customer's, if they gave one. */
 	record HallRequestDto(Long id, String name, String email, Long hallId, String hallName, Instant startsAt, Instant endsAt,
-			int guestCount, String message, HallRequest.Status status, String adminNote) {
+			int guestCount, String message, HallRequest.Status status, String adminNote, Language language) {
 	}
 
 	/** A film or an event that has a showtime. soldSeats counts paid bookings only. */
@@ -21,7 +23,7 @@ interface HallRequestRepository extends JpaRepository<HallRequest, Long> {
 
 	String SELECT_DTO = """
 			select new com.cinema.hallrequest.HallRequestRepository$HallRequestDto(
-			    r.id, u.name, u.email, h.id, h.name, r.startsAt, r.endsAt, r.guestCount, r.message, r.status, r.adminNote)
+			    r.id, u.name, u.email, h.id, h.name, r.startsAt, r.endsAt, r.guestCount, r.message, r.status, r.adminNote, u.language)
 			from HallRequest r join User u on u.id = r.userId join Hall h on h.id = r.hallId
 			""";
 

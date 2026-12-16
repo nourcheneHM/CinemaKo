@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
-const COLORS = ['var(--red-hot)', 'var(--gold)', 'var(--text)', '#a77be0']
+const COLORS = ['var(--red-hot)', 'var(--brass)', 'var(--text)', 'var(--event)']
 const PIECES = 48
 
 const throwPiece = (_, i) => ({

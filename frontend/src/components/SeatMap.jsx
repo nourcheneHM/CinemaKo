@@ -1,5 +1,7 @@
+import { t } from 'i18next'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { price } from '../format.js'
+import { mark } from '../i18n.js'
 import { curve, facing, SEAT_SPACING, seatLabel, seatState, TYPE_NAMES } from '../seats.js'
 import { Backdrop } from './Artwork.jsx'
 import { Button } from './Button.jsx'
@@ -9,7 +11,7 @@ const ROW_PITCH = 1.28 // in seat widths
 const SCREEN_SPACE = 0.23 // height kept for the screen, as a share of the map's width
 const MAX_ZOOM = 3
 const MIN_SEAT = 32 // pixels, for fingers
-const STATE_NAMES = { FREE: 'free', selected: 'selected', mine: 'held for you', HELD: 'held by someone else', BOOKED: 'booked' }
+const STATE_NAMES = { FREE: mark('free'), selected: mark('selected'), mine: mark('held for you'), HELD: mark('held by someone else'), BOOKED: mark('booked') }
 
 const seatsWide = (n) => `calc(var(--seat) * ${n.toFixed(3)})`
 
@@ -39,11 +41,11 @@ export default function SeatMap({ seats, selectedIds, mineLabels, locked, onTogg
       <div className="seat-scroller" ref={box} style={{ '--across': columns + 3, '--down': down }} {...drag}>
         <div className="seat-map" ref={map} onKeyDown={onKeyDown}
           style={{ '--zoom': zoom, height: seatsWide(down) }}
-          role="group" aria-label="Seat map. Use the arrow keys to move between seats.">
+          role="group" aria-label={t('Seat map. Use the arrow keys to move between seats.')}>
           <div className="map-screen"><Backdrop movie={movie} /></div>
           <div className="seat-rows" style={{ top: seatsWide(columns * SCREEN_SPACE) }}>
             {rows.map(([rowLabel, rowSeats], row) => (
-              <div role="group" aria-label={`Row ${rowLabel}`} key={rowLabel}>
+              <div role="group" aria-label={t('Row {{row}}', { row: rowLabel })} key={rowLabel}>
                 {labelPlaces(rowSeats).map((x) => (
                   <span key={x} className="row-label" aria-hidden="true"
                     style={{ left: seatsWide((x - minX) / SEAT_SPACING), top: seatsWide(row * ROW_PITCH + (bend - curve(x)) / SEAT_SPACING) }}>{rowLabel}</span>
@@ -65,7 +67,7 @@ export default function SeatMap({ seats, selectedIds, mineLabels, locked, onTogg
                       tabIndex={seat.id === focusedId ? 0 : -1}
                       aria-pressed={state === 'selected' || state === 'mine'}
                       aria-disabled={taken || locked}
-                      aria-label={`${seatLabel(seat)}, ${TYPE_NAMES[seat.type]}${seat.pairId ? ', sold as a pair' : ''}, ${price(seat.price)}, ${STATE_NAMES[state]}`}
+                      aria-label={[seatLabel(seat), t(TYPE_NAMES[seat.type]), seat.pairId && t('sold as a pair'), price(seat.price), t(STATE_NAMES[state])].filter(Boolean).join(', ')}
                       onFocus={() => setFocusedId(seat.id)}
                       onClick={() => !taken && !locked && onToggle(seat)}
                     >
@@ -79,9 +81,9 @@ export default function SeatMap({ seats, selectedIds, mineLabels, locked, onTogg
           </div>
         </div>
       </div>
-      <div className="zoom-buttons" role="group" aria-label="Zoom">
-        <Button className="round" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => zoomBy(1.35)}>+</Button>
-        <Button className="round" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomBy(1 / 1.35)}>−</Button>
+      <div className="zoom-buttons" role="group" aria-label={t('Zoom')}>
+        <Button className="round" aria-label={t('Zoom in')} disabled={zoom >= MAX_ZOOM} onClick={() => zoomBy(1.35)}>+</Button>
+        <Button className="round" aria-label={t('Zoom out')} disabled={zoom <= 1} onClick={() => zoomBy(1 / 1.35)}>−</Button>
       </div>
     </div>
   )

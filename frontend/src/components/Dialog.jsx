@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { useId, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from './Button.jsx'
@@ -21,7 +22,7 @@ export default function Dialog({ title, onClose, className = '', children }) {
       <div className="dialog-body">
         <header>
           <h2 id={titleId}>{title}</h2>
-          <Button className="round plain" aria-label="Close" onClick={onClose}><Icon name="close" /></Button>
+          <Button className="round plain" aria-label={t('Close')} onClick={onClose}><Icon name="close" /></Button>
         </header>
         {children}
       </div>
@@ -31,7 +32,7 @@ export default function Dialog({ title, onClose, className = '', children }) {
 }
 
 /** action is the text of the button that goes ahead, keep of the one that doesn't. */
-export function ConfirmDialog({ title, action, keep = 'Cancel', busy, error, onConfirm, onClose, children }) {
+export function ConfirmDialog({ title, action, keep = t('Cancel'), busy, error, onConfirm, onClose, children }) {
   return (
     <Dialog title={title} onClose={onClose}>
       {children}

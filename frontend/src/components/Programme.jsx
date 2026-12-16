@@ -1,6 +1,8 @@
+import { t } from 'i18next'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
-import { formatDate, formatDay, formatTime, groupByDay } from '../format.js'
+import { dayKey } from '../diary.js'
+import { formatDate, formatTime, groupByDay } from '../format.js'
 import { useFetch } from '../hooks.js'
 import { ButtonLink } from './Button.jsx'
 import DateStrip from './DateStrip.jsx'
@@ -19,17 +21,17 @@ export function NowShowing({ programme, List = Rail, children }) {
   return (
     <section aria-labelledby="now-showing">
       <div className="section-head">
-        <h2 id="now-showing">Now showing</h2>
+        <h2 id="now-showing">{t('Now showing')}</h2>
         {day && <DateStrip days={days} value={day} onChange={setDay} />}
       </div>
-      <Status of={programme} loading="Loading the programme…"><PosterSkeletons /></Status>
+      <Status of={programme} loading={t('Loading the programme…')}><PosterSkeletons /></Status>
       {programme.data && films.length === 0 && (
-        <Empty icon="film" title="No films are scheduled right now" action={<ButtonLink to="/events">See the events</ButtonLink>}>
-          New showtimes appear here as soon as they are planned.
+        <Empty icon="film" title={t('No films are scheduled right now')} action={<ButtonLink to="/events">{t('See the events')}</ButtonLink>}>
+          {t('New showtimes appear here as soon as they are planned.')}
         </Empty>
       )}
       {day && (
-        <List label="Now showing">
+        <List label={t('Now showing')}>
           <AnimatePresence mode="popLayout" initial={false}>
             {films.map((film) => ({ film, showtimes: dayShowtimes.filter((s) => s.movieId === film.id) }))
               .filter(({ showtimes }) => showtimes.length)
@@ -37,8 +39,8 @@ export function NowShowing({ programme, List = Rail, children }) {
           </AnimatePresence>
         </List>
       )}
-      {privately.data?.filter((hire) => formatDay(hire.startsAt) === day).map((hire) => (
-        <p key={hire.hallName + hire.startsAt} className="quiet hall-closed">{hire.hallName}: private screening from {formatTime(hire.startsAt)} to {formatTime(hire.endsAt)}</p>
+      {privately.data?.filter((hire) => dayKey(new Date(hire.startsAt)) === day).map((hire) => (
+        <p key={hire.hallName + hire.startsAt} className="quiet hall-closed">{t('{{hall}}: private screening from {{from}} to {{to}}', { hall: hire.hallName, from: formatTime(hire.startsAt), to: formatTime(hire.endsAt) })}</p>
       ))}
       {children}
     </section>
@@ -48,8 +50,8 @@ export function NowShowing({ programme, List = Rail, children }) {
 export function ComingSoon({ films }) {
   return (
     <section aria-labelledby="coming-soon">
-      <div className="section-head"><h2 id="coming-soon">Coming soon</h2></div>
-      <FilmGrid label="Coming soon">{films.map((film) => <FilmCard key={film.id} film={film} note={comingNote(film)} />)}</FilmGrid>
+      <div className="section-head"><h2 id="coming-soon">{t('Coming soon')}</h2></div>
+      <FilmGrid label={t('Coming soon')}>{films.map((film) => <FilmCard key={film.id} film={film} note={comingNote(film)} />)}</FilmGrid>
     </section>
   )
 }
@@ -57,4 +59,4 @@ export function ComingSoon({ films }) {
 export const FilmGrid = ({ label, children }) => <ul className="film-grid" aria-label={label}>{children}</ul>
 
 // oxlint-disable-next-line react/only-export-components -- one small helper, not worth a file
-export const comingNote = (film) => (film.releaseDate ? `From ${formatDate(film.releaseDate)}` : 'Dates to be announced')
+export const comingNote = (film) => (film.releaseDate ? t('From {{date}}', { date: formatDate(film.releaseDate) }) : t('Dates to be announced'))

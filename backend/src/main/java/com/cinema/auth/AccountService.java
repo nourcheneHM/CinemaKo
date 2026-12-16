@@ -52,9 +52,15 @@ class AccountService {
 		this.events = events;
 	}
 
-	User updateProfile(Long userId, String name, String phone, User.Language language) {
+	User updateProfile(Long userId, String name, String phone) {
 		var user = lock(userId);
-		user.updateProfile(name, phone, language);
+		user.updateProfile(name, phone);
+		return user;
+	}
+
+	User setPreferences(Long userId, User.Language language, User.Theme theme) {
+		var user = lock(userId);
+		user.setPreferences(language, theme);
 		return user;
 	}
 
@@ -66,8 +72,8 @@ class AccountService {
 		if (users.findByEmail(newEmail).isPresent()) {
 			throw emailTaken();
 		}
-		emails.confirmNewEmail(newEmail, createToken(user, Purpose.CHANGE_EMAIL, newEmail));
-		emails.emailChangeNotice(user.getEmail(), newEmail);
+		emails.confirmNewEmail(user, newEmail, createToken(user, Purpose.CHANGE_EMAIL, newEmail));
+		emails.emailChangeNotice(user, newEmail);
 	}
 
 	void confirmEmail(String token) {
@@ -95,7 +101,7 @@ class AccountService {
 				.filter(token -> token.getExpiresAt().isAfter(Instant.now().plus(LINK_LIFETIME).minus(RESEND_AFTER)))
 				.isPresent();
 			if (!justSent) {
-				emails.resetLink(user.getEmail(), createToken(user, Purpose.RESET_PASSWORD, null));
+				emails.resetLink(user, createToken(user, Purpose.RESET_PASSWORD, null));
 			}
 		});
 	}
@@ -129,7 +135,7 @@ class AccountService {
 		user.endAllLogins();
 		// Also cancels an email change that someone else may have started
 		tokens.deleteAllFor(user.getId());
-		emails.passwordChanged(user.getEmail());
+		emails.passwordChanged(user);
 	}
 
 	private User lock(Long userId) {

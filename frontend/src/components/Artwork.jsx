@@ -24,7 +24,7 @@ export function Poster({ movie, className = '' }) {
   const url = movie.posterUrl ?? (movie.posterImageId && image(movie.posterImageId))
   return (
     <div className={`poster ${className}`}>
-      {url ? <img src={url} alt="" loading="lazy" /> : (
+      {url ? <img src={url} alt="" loading={'lazy'} /> : (
         <>
           <Backdrop movie={movie} />
           <span className="poster-title display" aria-hidden="true">{movie.title}</span>

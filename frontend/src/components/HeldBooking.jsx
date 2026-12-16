@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { Link } from 'react-router'
 import { useFetch, useSecondsLeft } from '../hooks.js'
 import { NotFound } from '../pages/Errors.jsx'
@@ -10,15 +11,15 @@ export default function HeldBooking({ id, children }) {
   const secondsLeft = useSecondsLeft(booking?.holdExpiresAt)
 
   if (!bookings.data) return <div className="page narrow"><Status of={bookings} /></div>
-  if (!booking) return <NotFound what="booking" />
+  if (!booking) return <NotFound title={t('We can’t find this booking')} />
   if (booking.status === 'PAID') {
-    return <div className="page narrow"><h1>This booking is already paid</h1><p><Link to={`/bookings/${id}/success`}>Show the ticket</Link></p></div>
+    return <div className="page narrow"><h1>{t('This booking is already paid')}</h1><p><Link to={`/bookings/${id}/success`}>{t('Show the ticket')}</Link></p></div>
   }
   if (booking.status !== 'HELD' || secondsLeft === 0) {
     return (
       <div className="page narrow">
-        <h1>These seats are no longer held</h1>
-        <p><Link to={`/movies/${booking.movieId}/showtimes/${booking.showtimeId}`}>Choose seats again</Link></p>
+        <h1>{t('These seats are no longer held')}</h1>
+        <p><Link to={`/movies/${booking.movieId}/showtimes/${booking.showtimeId}`}>{t('Choose seats again')}</Link></p>
       </div>
     )
   }

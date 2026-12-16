@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { api } from '../api.js'
 import { formatRange } from '../format.js'
 import { useAction } from '../hooks.js'
@@ -8,15 +9,15 @@ import { ConfirmDialog } from './Dialog.jsx'
 export default function CancelHire({ request, onClose, onDone }) {
   const cancel = useAction(async () => {
     await api(`/hall-requests/${request.id}/cancel`, { method: 'POST' })
-    toast('Your request is cancelled.')
+    toast(t('Your request is cancelled.'))
     onClose()
     onDone()
   })
   return (
-    <ConfirmDialog title="Cancel this request?" action="Cancel request" keep="Keep it" busy={cancel.busy} error={cancel.error} onConfirm={cancel.run} onClose={onClose}>
+    <ConfirmDialog title={t('Cancel this request?')} action={t('Cancel request')} keep={t('Keep it')} busy={cancel.busy} error={cancel.error} onConfirm={cancel.run} onClose={onClose}>
       <p>
         <strong>{request.hallName}</strong>, {formatRange(request.startsAt, request.endsAt)}.
-        {request.status === 'APPROVED' && ' The hall opens to others at once, so you may not get it back.'}
+        {request.status === 'APPROVED' && ` ${t('The hall opens to others at once, so you may not get it back.')}`}
       </p>
     </ConfirmDialog>
   )

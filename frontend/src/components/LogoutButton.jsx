@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { useState } from 'react'
 import { setToken } from '../api.js'
 import { formatTime } from '../format.js'
@@ -12,7 +13,7 @@ export default function LogoutButton({ className }) {
   const [asking, setAsking] = useState(false)
   return (
     <>
-      <Button className={className} title="Log out" onClick={() => setAsking(true)}><Icon name="logout" /> <span>Log out</span></Button>
+      <Button className={className} title={t('Log out')} onClick={() => setAsking(true)}><Icon name="logout" /> <span>{t('Log out')}</span></Button>
       {asking && <LogoutDialog onClose={() => setAsking(false)} />}
     </>
   )
@@ -25,20 +26,20 @@ function LogoutDialog({ onClose }) {
 
   function logOut() {
     setToken(null)
-    toast('You’re logged out.')
+    toast(t('You’re logged out.'))
   }
 
   return (
-    <ConfirmDialog title="Log out of CinemaKo?" action="Log out" onConfirm={logOut} onClose={onClose}>
+    <ConfirmDialog title={t('Log out of CinemaKo?')} action={t('Log out')} onConfirm={logOut} onClose={onClose}>
       <div role="status">
         {held.map((booking) => (
           <p key={booking.id} className="notice">
-            You’re still holding {booking.seats.map((seat) => seat.label).join(', ')} for {booking.movieTitle}. Log in again
-            and pay before {formatTime(booking.holdExpiresAt)}, or the seats go back on sale.
+            {t('You’re still holding {{seats}} for {{title}}. Log in again and pay before {{time}}, or the seats go back on sale.',
+              { seats: booking.seats.map((seat) => seat.label).join(', '), title: booking.movieTitle, time: formatTime(booking.holdExpiresAt) })}
           </p>
         ))}
       </div>
-      {held.length === 0 && <p>Your bookings and tickets stay in your account.</p>}
+      {held.length === 0 && <p>{t('Your bookings and tickets stay in your account.')}</p>}
     </ConfirmDialog>
   )
 }

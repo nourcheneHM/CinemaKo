@@ -65,8 +65,8 @@ abstract class BookingTestBase {
 
 	@BeforeEach
 	void createFixtures() {
-		alice = insert("INSERT INTO users (email, password_hash, role) VALUES ('hold-alice@test.local', 'x', 'CUSTOMER')");
-		bob = insert("INSERT INTO users (email, password_hash, role) VALUES ('hold-bob@test.local', 'x', 'CUSTOMER')");
+		alice = insert("INSERT INTO users (email, password_hash, role, language) VALUES ('hold-alice@test.local', 'x', 'CUSTOMER', 'en')");
+		bob = insert("INSERT INTO users (email, password_hash, role, language) VALUES ('hold-bob@test.local', 'x', 'CUSTOMER', 'en')");
 		hall = insert("INSERT INTO halls (name) VALUES ('hold-test-hall')");
 		movie = insert("INSERT INTO movies (title, description, genre, duration_minutes) VALUES ('hold-test', 'x', 'x', 90)");
 		showtime = insert("INSERT INTO showtimes (movie_id, hall_id, starts_at, base_price) VALUES (%d, %d, now() + interval '1 day', 10.01)"

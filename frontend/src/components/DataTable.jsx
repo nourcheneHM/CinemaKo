@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { useState } from 'react'
 import { arrange, textOf } from '../table.js'
 import { Button } from './Button.jsx'
@@ -21,11 +22,11 @@ export default function DataTable({ list, columns, name, startSort, actions, emp
       <div className="table-tools">
         <div className="search">
           <Icon name="search" />
-          <input type="search" aria-label={`Search ${name}`} placeholder={`Search ${name}`} value={query}
+          <input type="search" aria-label={`${t('Search')}: ${name}`} placeholder={t('Search')} value={query}
             onChange={(event) => { setQuery(event.target.value); setPage(0) }} />
         </div>
         {/* On phones the column heads, and with them the sort buttons, are hidden */}
-        <select className="phone-sort" aria-label="Sort by" value={sort ? `${sort.index} ${sort.down}` : ''}
+        <select className="phone-sort" aria-label={t('Sort by')} value={sort ? `${sort.index} ${sort.down}` : ''}
           onChange={(event) => { const [index, down] = event.target.value.split(' '); setSort({ index: Number(index), down: down === 'true' }) }}>
           {columns.flatMap((column, index) => [false, true].map((down) => (
             <option key={`${index} ${down}`} value={`${index} ${down}`}>{`${column.label} ${down ? '↓' : '↑'}`}</option>
@@ -46,7 +47,7 @@ export default function DataTable({ list, columns, name, startSort, actions, emp
                 </th>
               )
             })}
-            {actions && <th scope="col"><span className="sr-only">Actions</span></th>}
+            {actions && <th scope="col"><span className="sr-only">{t('Actions')}</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -59,15 +60,15 @@ export default function DataTable({ list, columns, name, startSort, actions, emp
         </tbody>
       </table>
       {view.total === 0 && (
-        <Empty icon="search" title={`Nothing matches “${query}”`} action={<Button onClick={() => setQuery('')}>Clear the search</Button>} />
+        <Empty icon="search" title={t('Nothing matches “{{query}}”', { query })} action={<Button onClick={() => setQuery('')}>{t('Clear the search')}</Button>} />
       )}
       {view.total > 0 && (
         <div className="pager">
-          <p className="quiet" role="status">{view.first + 1} to {view.first + view.rows.length} of {view.total}</p>
+          <p className="quiet" role="status">{t('{{from}} to {{to}} of {{total}}', { from: view.first + 1, to: view.first + view.rows.length, total: view.total })}</p>
           {view.pages > 1 && (
             <>
-              <Button disabled={view.page === 0} onClick={() => setPage(view.page - 1)}>Previous</Button>
-              <Button disabled={view.page === view.pages - 1} onClick={() => setPage(view.page + 1)}>Next</Button>
+              <Button disabled={view.page === 0} onClick={() => setPage(view.page - 1)}>{t('Previous')}</Button>
+              <Button disabled={view.page === view.pages - 1} onClick={() => setPage(view.page + 1)}>{t('Next')}</Button>
             </>
           )}
         </div>

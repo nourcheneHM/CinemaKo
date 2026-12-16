@@ -1,3 +1,4 @@
+import { t } from 'i18next'
 import { useLayoutEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import { ErrorBoundary } from '../pages/Errors.jsx'
@@ -6,9 +7,10 @@ import { Button } from './Button.jsx'
 import { Brand, Drawer } from './Header.jsx'
 import Icon from './Icon.jsx'
 import LogoutButton from './LogoutButton.jsx'
+import Preferences from './Preferences.jsx'
 
 /**
- * An area with a sidebar that can be made narrow, or a drawer on phones. links are [address under base, name, icon],
+ * An area with a sidebar that can be made narrow, or a drawer on phones. links are [address under base, name to translate, icon],
  * badges {address: [number, what it counts]}. top is shown above the links, className goes to the main part.
  */
 export default function SideLayout({ base, label, links, badges, section, top, trail, page, className, children }) {
@@ -29,14 +31,14 @@ export default function SideLayout({ base, label, links, badges, section, top, t
         {links.map(([to, name, icon]) => {
           const [count, what] = badges[to] ?? []
           return (
-            <NavLink key={to} to={`${base}/${to}`} title={name} className={to === section ? 'active' : ''} aria-current={to === section ? 'page' : undefined}>
-              <Icon name={icon} /><span>{name}</span>
+            <NavLink key={to} to={`${base}/${to}`} title={t(name)} className={to === section ? 'active' : ''} aria-current={to === section ? 'page' : undefined}>
+              <Icon name={icon} /><span>{t(name)}</span>
               {count > 0 && <strong className="badge">{count}<span className="sr-only"> {what}</span></strong>}
             </NavLink>
           )
         })}
         <hr />
-        <Link to="/" title="Back to the website"><Icon name="back" /><span>Back to the website</span></Link>
+        <Link to="/" title={t('Back to the website')}><Icon name="back" /><span>{t('Back to the website')}</span></Link>
         <LogoutButton />
       </nav>
     </>
@@ -46,13 +48,15 @@ export default function SideLayout({ base, label, links, badges, section, top, t
       <aside className="admin-side">
         <div className="admin-brand">
           <Brand />
-          <Button className="round plain" aria-expanded={!narrow} aria-label={narrow ? 'Widen the sidebar' : 'Collapse the sidebar'} onClick={toggle}><Icon name="collapse" /></Button>
+          <Button className="round plain" aria-expanded={!narrow} aria-label={narrow ? t('Widen the sidebar') : t('Collapse the sidebar')} onClick={toggle}><Icon name="collapse" /></Button>
         </div>
         {nav}
+        <Preferences />
       </aside>
       <header className="admin-top">
         <Brand />
-        <Button className="round plain" aria-label={`${label} menu`} aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="menu" /></Button>
+        <Preferences />
+        <Button className="round plain" aria-label={`${t('Menu')}: ${label}`} aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="menu" /></Button>
         {open && <Drawer onClose={() => setOpen(false)}>{nav}</Drawer>}
       </header>
       <main id="main" tabIndex={-1} className={className}>

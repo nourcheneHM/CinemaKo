@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { formatDuration, formatTime } from '../format.js'
+import { comma, stored } from '../i18n.js'
 import { Poster } from './Artwork.jsx'
 import HeartButton from './HeartButton.jsx'
 import { TrailerPreview } from './Trailer.jsx'
@@ -22,7 +23,7 @@ export default function FilmCard({ film, showtimes = [], note }) {
         </Link>
         <HeartButton film={film} />
       </motion.div>
-      <p className="quiet">{film.genre}, {formatDuration(film.durationMinutes)}</p>
+      <p className="quiet">{stored(film.genre)}{comma()}{formatDuration(film.durationMinutes)}</p>
       {note && <p className="gold">{note}</p>}
       {showtimes.length > 0 && <Times movieId={film.id} showtimes={showtimes} />}
     </motion.li>

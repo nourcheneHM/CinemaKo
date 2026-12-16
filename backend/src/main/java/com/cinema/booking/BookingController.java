@@ -149,14 +149,14 @@ class BookingController {
 
 	@PostMapping("/admin/tickets/verify")
 	@Transactional
-	BookingDto verifyTicket(@Valid @RequestBody VerifyRequest request) {
+	BookingDto verifyTicket(@Valid @RequestBody VerifyRequest request, Locale locale) {
 		Long id = tokens.verify(request.token())
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "This is not a valid ticket"));
 		boolean accepted = bookings.useTicket(id, Instant.now()) == 1;
 		BookingRow booking = bookings.findRow(id);
 		if (!accepted) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, booking != null && booking.ticketUsedAt() != null
-					? "This ticket was already used on " + Formats.dayAndTime(booking.ticketUsedAt()) : "This booking isn't paid");
+					? usedOn(locale, "ticket.used", booking.ticketUsedAt()) : "This booking isn't paid");
 		}
 		events.publishEvent(new BookingEvent(id, BookingEvent.Type.TICKET_USED));
 		return find(id);
@@ -165,15 +165,20 @@ class BookingController {
 	/** The snack bar types the code from the ticket and hands over what is on the list, once. */
 	@PostMapping("/admin/snacks/pickup")
 	@Transactional
-	BookingDto collectSnacks(@Valid @RequestBody PickupRequest request) {
+	BookingDto collectSnacks(@Valid @RequestBody PickupRequest request, Locale locale) {
 		Long id = bookings.findIdByPickupCode(request.code().strip().toUpperCase(Locale.ROOT))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "No order has this code"));
 		if (bookings.collectSnacks(id, Instant.now()) == 0) {
 			var collectedAt = bookings.findRow(id).snacksCollectedAt();
 			throw new ResponseStatusException(HttpStatus.CONFLICT, collectedAt == null ? "This booking isn't paid"
-					: "These snacks were already picked up on " + Formats.dayAndTime(collectedAt));
+					: usedOn(locale, "pickup.used", collectedAt));
 		}
 		return find(id);
+	}
+
+	private static String usedOn(Locale locale, String text, Instant when) {
+		var formats = Formats.of(locale);
+		return formats.text(text, formats.dayAndTime(when));
 	}
 
 }

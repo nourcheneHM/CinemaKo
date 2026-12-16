@@ -24,16 +24,19 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/me")
 class AccountController {
 
-	record ProfileDto(String email, String name, String phone, User.Language language) {
+	record ProfileDto(String email, String name, String phone, User.Language language, User.Theme theme) {
 
 		static ProfileDto of(User user) {
-			return new ProfileDto(user.getEmail(), user.getName(), user.getPhone(), user.getLanguage());
+			return new ProfileDto(user.getEmail(), user.getName(), user.getPhone(), user.getLanguage(), user.getTheme());
 		}
 
 	}
 
-	record ProfileRequest(@Size(max = 100) String name, @Pattern(regexp = "\\+?[0-9 ()-]{6,19}") String phone,
-			@NotNull User.Language language) {
+	record ProfileRequest(@Size(max = 100) String name, @Pattern(regexp = "\\+?[0-9 ()-]{6,19}") String phone) {
+	}
+
+	/** The switches in the header send only what changed. */
+	record PreferencesRequest(User.Language language, User.Theme theme) {
 	}
 
 	record EmailRequest(@NotBlank @Email @Size(max = 254) String newEmail,
@@ -65,7 +68,12 @@ class AccountController {
 	@PutMapping
 	ProfileDto updateProfile(@Valid @RequestBody ProfileRequest request, @AuthenticationPrincipal Jwt jwt) {
 		String name = request.name() == null || request.name().isBlank() ? null : request.name().strip();
-		return ProfileDto.of(accounts.updateProfile(id(jwt), name, request.phone(), request.language()));
+		return ProfileDto.of(accounts.updateProfile(id(jwt), name, request.phone()));
+	}
+
+	@PutMapping("/preferences")
+	ProfileDto setPreferences(@RequestBody PreferencesRequest request, @AuthenticationPrincipal Jwt jwt) {
+		return ProfileDto.of(accounts.setPreferences(id(jwt), request.language(), request.theme()));
 	}
 
 	@PostMapping("/email")

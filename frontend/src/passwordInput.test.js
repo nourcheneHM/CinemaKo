@@ -3,6 +3,9 @@ import { test } from 'node:test'
 import react from '@vitejs/plugin-react'
 import { JSDOM } from 'jsdom'
 import { runnerImport } from 'vite'
+import { loadLanguage } from './i18n.js'
+
+await loadLanguage('en')
 
 const { window } = new JSDOM('<div id="root"></div>')
 Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true })

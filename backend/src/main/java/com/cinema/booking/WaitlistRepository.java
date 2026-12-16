@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import com.cinema.auth.User.Language;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -14,7 +16,8 @@ interface WaitlistRepository extends JpaRepository<WaitlistEntry, Long> {
 	record Place(Long showtimeId, Long position, Instant notifiedAt) {
 	}
 
-	record Offer(String email, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt, boolean isEvent) {
+	record Offer(String email, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt, boolean isEvent,
+			Language language) {
 	}
 
 	/** Seats of showtime st that nobody holds or has paid for. */
@@ -65,7 +68,7 @@ interface WaitlistRepository extends JpaRepository<WaitlistEntry, Long> {
 	List<Long> tellNext(Instant now, Instant askedSince);
 
 	@Query("""
-			select new com.cinema.booking.WaitlistRepository$Offer(u.email, m.id, st.id, m.title, h.name, st.startsAt, m.eventId is not null)
+			select new com.cinema.booking.WaitlistRepository$Offer(u.email, m.id, st.id, m.title, h.name, st.startsAt, m.eventId is not null, u.language)
 			from WaitlistEntry w join User u on u.id = w.userId join Showtime st on st.id = w.showtimeId
 			join Movie m on m.id = st.movieId join Hall h on h.id = st.hallId
 			where w.id = :id

@@ -1,9 +1,12 @@
+import { t } from 'i18next'
 import { useState } from 'react'
+import { Trans } from 'react-i18next'
 import { Link } from 'react-router'
 import { api } from '../api.js'
 import { recap } from '../diary.js'
 import { formatDate, formatDuration } from '../format.js'
 import { useAction } from '../hooks.js'
+import { comma, stored } from '../i18n.js'
 import { Poster } from './Artwork.jsx'
 import { ButtonLink } from './Button.jsx'
 import StarInput from './StarInput.jsx'
@@ -22,19 +25,19 @@ export default function Diary({ diary }) {
   })
   return (
     <>
-      <Status of={diary} loading="Loading your diary…"><PosterSkeletons /></Status>
+      <Status of={diary} loading={t('Loading your diary…')}><PosterSkeletons /></Status>
       {diary.data?.length === 0 && (
-        <Empty icon="film" title="No films yet" action={<ButtonLink className="primary" to="/movies">See what’s showing</ButtonLink>}>
-          Every film you see with us is kept here, with your own stars.
+        <Empty icon="film" title={t('No films yet')} action={<ButtonLink className="primary" to="/movies">{t('See what’s showing')}</ButtonLink>}>
+          {t('Every film you see with us is kept here, with your own stars.')}
         </Empty>
       )}
       {summary && (
         <>
           <section aria-labelledby="recap">
             <div className="section-head">
-              <h2 id="recap">Your {year} at the cinema</h2>
+              <h2 id="recap">{t('Your {{year}} at the cinema', { year })}</h2>
               {years.length > 1 && (
-                <label className="recap-year">Year
+                <label className="recap-year">{t('Year')}
                   <select value={year} onChange={(event) => setChosen(Number(event.target.value))}>{years.map((y) => <option key={y}>{y}</option>)}</select>
                 </label>
               )}
@@ -42,14 +45,14 @@ export default function Diary({ diary }) {
             <Recap {...summary} />
           </section>
           <section aria-labelledby="seen">
-            <div className="section-head"><h2 id="seen">Films you’ve seen</h2><p className="quiet">Only you can see these stars.</p></div>
+            <div className="section-head"><h2 id="seen">{t('Films you’ve seen')}</h2><p className="quiet">{t('Only you can see these stars.')}</p></div>
             {rate.error && <p className="notice error" role="alert">{rate.error}</p>}
             <ul className="film-grid diary-films">
               {summary.shows.map((show) => (
                 <li key={show.showtimeId}>
                   <Link to={`/movies/${show.movieId}`}><Poster movie={show} /><strong>{show.title}</strong></Link>
-                  <p className="quiet">{formatDate(show.startsAt)}, {show.hallName}</p>
-                  <StarInput legend={`Your stars for ${show.title}, ${formatDate(show.startsAt)}`} name={`stars-${show.showtimeId}`} value={show.stars} onChange={(stars) => rate.run(show, stars)} />
+                  <p className="quiet">{formatDate(show.startsAt)}{comma()}{show.hallName}</p>
+                  <StarInput legend={t('Your stars for {{title}}, {{date}}', { title: show.title, date: formatDate(show.startsAt) })} name={`stars-${show.showtimeId}`} value={show.stars} onChange={(stars) => rate.run(show, stars)} />
                 </li>
               ))}
             </ul>
@@ -60,13 +63,16 @@ export default function Diary({ diary }) {
   )
 }
 
+const components = { b: <b /> }
+
 /** The year in marquee lettering. Gold is what is theirs. */
 function Recap({ films, shows, minutes, genre, hall, best }) {
   return (
     <p className="recap display">
-      <b>{films === 1 ? '1 film' : `${films} films`}</b>{shows.length > films && <> in <b>{shows.length} visits</b></>} and <b>{formatDuration(minutes)}</b> in the dark.
-      {' '}Mostly <b>{genre.toLowerCase()}</b>, mostly in <b>{hall}</b>.
-      {best && <> Nothing beat <b>{best.title}</b>.</>}
+      <Trans i18nKey="<b>{{films}}</b> and <b>{{time}}</b> in the dark." components={components}
+        values={{ films: t('{{count}} films', { count: films }) + (shows.length > films ? ` (${t('{{count}} visits', { count: shows.length })})` : ''), time: formatDuration(minutes) }} />
+      {' '}<Trans i18nKey="Mostly <b>{{genre}}</b>, mostly in <b>{{hall}}</b>." components={components} values={{ genre: stored(genre).toLowerCase(), hall }} />
+      {best && <>{' '}<Trans i18nKey="Nothing beat <b>{{title}}</b>." components={components} values={{ title: best.title }} /></>}
     </p>
   )
 }
