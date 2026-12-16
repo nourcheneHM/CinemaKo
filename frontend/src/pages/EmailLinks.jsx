@@ -76,7 +76,7 @@ export function ConfirmEmail() {
     return (
       <Card title="Your new email is confirmed">
         <p role="status">Use it from now on to log in. Tickets and invoices go there too.</p>
-        <ButtonLink className="primary" to="/account">Go to my account</ButtonLink>
+        <ButtonLink className="primary" to="/me/settings">Go to my settings</ButtonLink>
       </Card>
     )
   }

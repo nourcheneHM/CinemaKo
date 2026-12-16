@@ -64,7 +64,7 @@ class HallRequestEmails {
 			details.add(new Detail("Note from us", request.adminNote()));
 		}
 		var link = switch (event.step()) {
-			case RECEIVED, APPROVED -> new Link("See your requests", frontendUrl + "/account/requests");
+			case RECEIVED, APPROVED -> new Link("See your requests", frontendUrl + "/me/hire");
 			default -> new Link("Send a new request", frontendUrl + "/private-hire");
 		};
 		mailer.send(new Email(request.email(), heading + ": " + request.hallName(), heading, List.of(paragraph), details, link));

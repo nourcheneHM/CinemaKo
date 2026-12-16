@@ -1,24 +1,27 @@
 import { useState } from 'react'
 import { formatRange, REQUEST_STATUS } from '../format.js'
-import { useFetch } from '../hooks.js'
-import { Button, ButtonLink } from './Button.jsx'
+import { toast } from '../toast.js'
+import { Button } from './Button.jsx'
 import CancelHire from './CancelHire.jsx'
+import Dialog from './Dialog.jsx'
+import HireForm from './HireForm.jsx'
 import Status, { Empty, Skeleton } from './Status.jsx'
 
 const canCancel = (request) => request.status === 'PENDING' || (request.status === 'APPROVED' && new Date(request.startsAt) > new Date())
 
-/** The customer's own requests for a private hire. */
-export default function HireList() {
-  const requests = useFetch('/me/hall-requests')
+/** The customer's own requests for a private hire, and a new one. */
+export default function HireList({ requests }) {
+  const [adding, setAdding] = useState(false)
   const [cancelling, setCancelling] = useState(null)
   return (
     <>
       <Status of={requests} loading="Loading your requests…"><Skeleton className="skeleton-booking" lines={2} /></Status>
       {requests.data?.length === 0 && (
-        <Empty icon="hall" title="No requests yet" action={<ButtonLink className="primary" to="/private-hire">Hire a hall</ButtonLink>}>
+        <Empty icon="hall" title="No requests yet" action={<Button className="primary" onClick={() => setAdding(true)}>Hire a hall</Button>}>
           Want a hall for yourself? Your requests and our answers appear here.
         </Empty>
       )}
+      {requests.data?.length > 0 && <Button className="primary hire-new" onClick={() => setAdding(true)}>New request</Button>}
       <ul className="hires">
         {requests.data?.map((request) => (
           <li key={request.id}>
@@ -34,7 +37,12 @@ export default function HireList() {
           </li>
         ))}
       </ul>
-      {requests.data?.length > 0 && <p><ButtonLink to="/private-hire">Send a new request</ButtonLink></p>}
+      {adding && (
+        <Dialog title="Hire a hall" onClose={() => setAdding(false)}>
+          <p>Tell us when, and how many people are coming. We check the hall and answer by email.</p>
+          <HireForm onSent={() => { setAdding(false); requests.reload(); toast('Your request is sent. We’ll answer by email.') }} />
+        </Dialog>
+      )}
       {cancelling && <CancelHire request={cancelling} onClose={() => setCancelling(null)} onDone={requests.reload} />}
     </>
   )

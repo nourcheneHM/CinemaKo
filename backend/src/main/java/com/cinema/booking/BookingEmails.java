@@ -66,7 +66,7 @@ class BookingEmails {
 			case PAID -> {
 				var confirmed = email(booking, seats, snacks, "Your booking is confirmed",
 						"Show this QR code at the entrance. It covers all your seats. Your invoice is attached, and a calendar file that adds it to your calendar.",
-						new Link("See your bookings", frontendUrl + "/bookings"));
+						new Link("See your bookings", frontendUrl + "/me/tickets"));
 				yield new Email(confirmed.to(), confirmed.subject(), confirmed.heading(), confirmed.paragraphs(),
 						confirmed.details(), confirmed.link(), tokens.qrPng(booking.id()),
 						List.of(new Attachment(Invoice.number(booking) + ".pdf", "application/pdf", Invoice.pdf(booking, seats, snacks)),

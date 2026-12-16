@@ -1,6 +1,7 @@
 package com.cinema.booking;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -62,12 +63,12 @@ class BookingController {
 
 	/** seats is empty once a booking is cancelled or refunded, because its seats were freed. */
 	record BookingDto(Long id, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt,
-			Booking.Status status, BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, List<SeatDto> seats,
+			Instant endsAt, Booking.Status status, BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, List<SeatDto> seats,
 			List<SnackDto> snacks, boolean checkoutStarted, String pickupCode, Instant snacksCollectedAt) {
 
 		static BookingDto of(BookingRow row, List<SeatRow> seats, List<SnackRow> snacks) {
 			return new BookingDto(row.id(), row.movieId(), row.showtimeId(), row.movieTitle(), row.hallName(),
-					row.startsAt(), row.status(), row.total(), row.holdExpiresAt(), row.ticketUsedAt(), seats.stream()
+					row.startsAt(), row.startsAt().plus(Duration.ofMinutes(row.durationMinutes())), row.status(), row.total(), row.holdExpiresAt(), row.ticketUsedAt(), seats.stream()
 						.map(seat -> new SeatDto(seat.rowLabel() + seat.number(), seat.type().name(), seat.price()))
 						.toList(),
 					snacks.stream()

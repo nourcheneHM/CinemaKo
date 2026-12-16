@@ -15,15 +15,14 @@ export function BadgeRow({ seen }) {
 }
 
 export function BadgeGuide({ seen }) {
-  const count = BADGES.filter(({ earned }) => earned(seen)).length
   return (
-    <details className="badge-guide">
-      <summary>{count} of {BADGES.length} badges earned</summary>
-      <ul>
-        {BADGES.map(({ name, how, icon, earned }) => (
-          <li key={name}><Icon name={icon} /><p><strong>{name}</strong>{earned(seen) && <span className="gold">, earned</span>}<br />{how}</p></li>
-        ))}
-      </ul>
-    </details>
+    <ul className="badge-guide">
+      {BADGES.map(({ name, how, icon, earned }) => (
+        <li key={name} className={earned(seen) ? 'is-earned' : ''}>
+          <span className="badge-seal"><Icon name={icon} /></span>
+          <p><strong>{name}</strong>{earned(seen) && <span className="gold">, earned</span>}<br /><span className="quiet">{how}</span></p>
+        </li>
+      ))}
+    </ul>
   )
 }

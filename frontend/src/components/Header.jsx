@@ -2,9 +2,11 @@ import { useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { formatShort, matchesTitle } from '../format.js'
 import { useProgramme, useScrolled, useUser } from '../hooks.js'
+import { MEMBER_LINKS } from '../member.js'
 import { Poster } from './Artwork.jsx'
 import { Button, ButtonLink } from './Button.jsx'
 import Dialog from './Dialog.jsx'
+import HeartButton from './HeartButton.jsx'
 import Icon from './Icon.jsx'
 import LogoutButton from './LogoutButton.jsx'
 
@@ -21,9 +23,7 @@ const MainLinks = () => (
 function AccountLinks({ user }) {
   return (
     <>
-      <NavLink to="/bookings">My bookings</NavLink>
-      <NavLink to="/account/calendar">My cinema week</NavLink>
-      <NavLink to="/account/profile">Account settings</NavLink>
+      {MEMBER_LINKS.map(([key, name]) => <NavLink key={key} to={`/me/${key}`}>{name}</NavLink>)}
       {user.isAdmin && <NavLink to="/admin">Admin</NavLink>}
       <LogoutButton />
     </>
@@ -47,6 +47,7 @@ export default function Header() {
           <nav aria-label="Main">
             <MainLinks />
             <hr />
+            {user && <p className="quiet">Your account</p>}
             {user ? <AccountLinks user={user} /> : <ButtonLink className="primary" to="/login">Log in</ButtonLink>}
           </nav>
         </Drawer>
@@ -114,6 +115,7 @@ function Search({ onDone = () => {} }) {
                   <Poster movie={film} />
                   <span><strong>{film.title}</strong><small>{film.showtimes.length ? `Next: ${formatShort(film.showtimes[0].startsAt)}` : 'Coming soon'}</small></span>
                 </Link>
+                <HeartButton film={film} onLogin={leave} />
               </li>
             ))}
           </ul>

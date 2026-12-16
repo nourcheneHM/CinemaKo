@@ -7,6 +7,7 @@ import NewPassword from '../components/NewPassword.jsx'
 import PasswordInput from '../components/PasswordInput.jsx'
 import { useAction, useFetch, useUser } from '../hooks.js'
 import { toast } from '../toast.js'
+import { saveFilm } from '../watchlist.js'
 
 /** Decoration behind the form. */
 function PosterWall() {
@@ -21,6 +22,8 @@ export default function Login({ isNew = false }) {
     const body = { email: form.get('email'), password: form.get('password') }
     setToken((await api(isNew ? '/auth/register' : '/auth/login', { method: 'POST', body })).token)
     toast(isNew ? 'Welcome to CinemaKo. Your account is ready.' : 'You’re logged in.')
+    // They pressed a heart before logging in
+    if (state?.saveId) saveFilm(state.saveId, true)
   })
 
   // Back to where they were, with the seats they had chosen

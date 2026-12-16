@@ -50,7 +50,7 @@ class AccountEmails {
 	}
 
 	void emailChangeNotice(String to, String newEmail) {
-		queue(to, "Your email address is about to change", new Link("Change your password", frontendUrl + "/account/security"),
+		queue(to, "Your email address is about to change", new Link("Change your password", frontendUrl + "/me/settings#security"),
 				"Someone asked to change the email address of your CinemaKo account to " + newEmail
 						+ ". This address stops working for your account once the new one is confirmed.",
 				"If it wasn't you, change your password now. That also cancels the request.");

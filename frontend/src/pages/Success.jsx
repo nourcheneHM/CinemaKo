@@ -27,13 +27,13 @@ export default function Success() {
     return (
       <div className="page">
         <title>Your ticket | CinemaKo</title>
-        <Breadcrumbs trail={[['Home', '/'], ['My bookings', '/bookings']]} page="Your ticket" />
+        <Breadcrumbs trail={[['Home', '/'], ['Tickets', '/me/tickets']]} page="Your ticket" />
         <Stepper current={4} />
         <h1 role="status">You’re booked</h1>
         <motion.div initial={{ opacity: 0, y: 48 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 18 }}>
           <Ticket booking={booking} />
         </motion.div>
-        <p>You can find this ticket again in <Link to="/bookings">my bookings</Link>.</p>
+        <p>You can find this ticket again in <Link to="/me/tickets">your tickets</Link>.</p>
       </div>
     )
   }
@@ -57,7 +57,7 @@ export default function Success() {
           : 'This is taking longer than usual. You don’t need to pay again: the ticket will appear here and in my bookings once the payment is confirmed.'}
       </p>
       {bookings.error && <p className="notice error" role="alert">{bookings.error.message}</p>}
-      <p><Link to="/bookings">Go to my bookings</Link></p>
+      <p><Link to="/me/tickets">Go to your tickets</Link></p>
     </div>
   )
 }

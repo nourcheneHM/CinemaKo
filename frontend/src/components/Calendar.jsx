@@ -25,14 +25,13 @@ const NEWEST_SEEN = 'newestBookingSeen'
 
 const planName = (plan) => `${KINDS[plan.kind]}: ${plan.title ?? plan.hallName}${plan.kind === 'WATCHLIST' ? '' : ` at ${formatTime(plan.startsAt)}`}`
 
-/** My cinema week. The day and the view are in the address, so coming back from a film returns here. */
-export default function Calendar() {
+/** My week. The day and the view are in the address, so coming back from a film returns here. */
+export default function Calendar({ bookings, requests }) {
   const [params, setParams] = useSearchParams()
   const [today] = useState(() => new Date())
   const [direction, setDirection] = useState(0)
   const [ticketId, setTicketId] = useState(null)
   const [cancelling, setCancelling] = useState(null)
-  const bookings = useFetch('/me/bookings')
   const [party, setParty] = useNewBooking(bookings.data)
 
   const date = parseDay(params.get('date')) ?? today
@@ -76,7 +75,7 @@ export default function Calendar() {
       </div>
       <p className="quiet">Paid tickets can’t be cancelled online. If your plans change, call us on <a href={`tel:${CONTACT.phone.replaceAll(' ', '')}`}>{CONTACT.phone}</a>.</p>
       {booking && <Dialog title="Your ticket" className="ticket-dialog" onClose={() => setTicketId(null)}><Ticket booking={booking} /></Dialog>}
-      {cancelling && <CancelHire request={{ ...cancelling, status: 'APPROVED' }} onClose={() => setCancelling(null)} onDone={plans.reload} />}
+      {cancelling && <CancelHire request={{ ...cancelling, status: 'APPROVED' }} onClose={() => setCancelling(null)} onDone={() => { plans.reload(); requests.reload() }} />}
       {party && <Confetti onDone={() => setParty(false)} />}
     </section>
   )

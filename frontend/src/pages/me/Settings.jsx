@@ -1,63 +1,32 @@
-import { useEffect, useRef, useState } from 'react'
-import { NavLink, useParams } from 'react-router'
-import { api, setToken } from '../api.js'
-import { BadgeGuide, BadgeRow } from '../components/Badges.jsx'
-import BookingList from '../components/BookingList.jsx'
-import Breadcrumbs from '../components/Breadcrumbs.jsx'
-import { Button } from '../components/Button.jsx'
-import Calendar from '../components/Calendar.jsx'
-import Diary from '../components/Diary.jsx'
-import { ConfirmDialog } from '../components/Dialog.jsx'
-import Dialog from '../components/Dialog.jsx'
-import Field from '../components/Field.jsx'
-import HireList from '../components/HireList.jsx'
-import LogoutButton from '../components/LogoutButton.jsx'
-import NewPassword from '../components/NewPassword.jsx'
-import PasswordInput from '../components/PasswordInput.jsx'
-import Status, { Skeleton } from '../components/Status.jsx'
-import { useAction, useFetch } from '../hooks.js'
-import { toast } from '../toast.js'
-import { NotFound } from './Errors.jsx'
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router'
+import { api, setToken } from '../../api.js'
+import { Button } from '../../components/Button.jsx'
+import Dialog, { ConfirmDialog } from '../../components/Dialog.jsx'
+import Field from '../../components/Field.jsx'
+import NewPassword from '../../components/NewPassword.jsx'
+import PasswordInput from '../../components/PasswordInput.jsx'
+import Status from '../../components/Status.jsx'
+import { useAction } from '../../hooks.js'
+import { toast } from '../../toast.js'
 
-const TABS = {
-  profile: ['Profile', Profile],
-  calendar: ['My cinema week', Calendar],
-  diary: ['Films I’ve seen', Diary],
-  bookings: ['Bookings', BookingList],
-  requests: ['My requests', HireList],
-  security: ['Security', Security],
-}
 const LANGUAGES = [['en', 'English'], ['fr', 'Français'], ['ar', 'العربية']]
 const CurrentPassword = () => <PasswordInput label="Current password" name="currentPassword" autoComplete="current-password" />
 
-export default function Account() {
-  const { tab = 'profile' } = useParams()
-  const tabs = useRef(null)
-  // On a phone the tabs are wider than the screen
+export default function Settings({ profile }) {
+  const { hash } = useLocation()
+  const isLoaded = !!profile.data
+  // The link in the email about a new address goes to #security
   useEffect(() => {
-    const link = tabs.current?.querySelector('.active')
-    if (link) tabs.current.scrollLeft = link.offsetLeft - tabs.current.offsetLeft - 64
-  }, [tab])
-  if (!Object.hasOwn(TABS, tab)) return <NotFound />
-  const [name, Tab] = TABS[tab]
-  return (
-    <div className="page account">
-      <title>{`${name} | CinemaKo`}</title>
-      <Breadcrumbs trail={[['Home', '/'], ['Account', '/account']]} page={name} />
-      <div className="section-head"><h1>Your account</h1><LogoutButton /></div>
-      <nav className="tabs" ref={tabs} aria-label="Account sections">
-        {Object.entries(TABS).map(([key, [label]]) => (
-          <NavLink key={key} to={`/account/${key}`} className={key === tab ? 'active' : ''} aria-current={key === tab ? 'page' : undefined}>{label}</NavLink>
-        ))}
-      </nav>
-      <Tab />
-    </div>
-  )
+    if (isLoaded && hash) document.getElementById(hash.slice(1))?.scrollIntoView()
+  }, [isLoaded, hash])
+  if (!isLoaded) return <Status of={profile} />
+  return <><Profile profile={profile} /><Security /></>
 }
 
 /** One subject: what it is on the left, the form on the right. */
-function Setting({ title, about, children }) {
-  return <section className="setting"><div><h2>{title}</h2><p className="quiet">{about}</p></div><div>{children}</div></section>
+function Setting({ id, title, about, children }) {
+  return <section className="setting" id={id}><div><h2>{title}</h2><p className="quiet">{about}</p></div><div>{children}</div></section>
 }
 
 /** A form that posts its fields as JSON. then runs after it worked. */
@@ -75,14 +44,11 @@ function Form({ path, method = 'POST', button, then, toBody = (body) => body, ch
   )
 }
 
-function Profile() {
-  const profile = useFetch('/me')
+function Profile({ profile }) {
   const [pendingEmail, setPendingEmail] = useState(null)
-  if (!profile.data) return <Status of={profile} />
   const { name, phone, language, email } = profile.data
   return (
     <>
-      <MemberCard name={name} />
       <Setting title="About you" about="Your name and phone are optional. You can empty them at any time.">
         <Form path="/me" method="PUT" button="Save profile" then={() => { toast('Your profile is saved.'); profile.reload() }}
           toBody={(body) => ({ ...body, name: body.name.trim() || null, phone: body.phone.trim() || null })}>
@@ -110,31 +76,6 @@ function Profile() {
   )
 }
 
-function MemberCard({ name }) {
-  const loyalty = useFetch('/me/loyalty')
-  const seen = useFetch('/me/diary').data
-  if (!loyalty.data) return <Status of={loyalty}><Skeleton className="skeleton-card" /></Status>
-  const { memberNumber, points, freeSnackPoints } = loyalty.data
-  return (
-    <section className="member" aria-labelledby="member">
-      <div className="member-card">
-        <h2 id="member" className="display">Member card</h2>
-        <p className="member-points"><strong className="display">{points}</strong> {points === 1 ? 'point' : 'points'}</p>
-        <p>{name ?? 'CinemaKo member'}<br />No. {memberNumber}</p>
-        {seen && <BadgeRow seen={seen} />}
-      </div>
-      <div className="member-text">
-        <p>You get 1 point for every dinar you pay. {freeSnackPoints} points buy a free snack, which you choose while you book.</p>
-        <progress max={freeSnackPoints} value={Math.min(points, freeSnackPoints)} aria-label="Points towards a free snack" />
-        <p className="quiet" aria-live="polite">
-          {points >= freeSnackPoints ? 'You have enough for a free snack.' : `${freeSnackPoints - points} more to your next free snack.`}
-        </p>
-        {seen && <BadgeGuide seen={seen} />}
-      </div>
-    </section>
-  )
-}
-
 /** Every login has just ended on the server. RequireLogin then shows the login page. */
 function leave(message) {
   setToken(null)
@@ -149,7 +90,7 @@ function Security() {
   })
   return (
     <>
-      <Setting title="Password" about="Changing it logs you out on every device, this one included, and we email you about it.">
+      <Setting id="security" title="Password" about="Changing it logs you out on every device, this one included, and we email you about it.">
         <Form path="/me/password" button="Change password" then={() => leave('Your password is changed. Log in with the new one.')}>
           <CurrentPassword />
           <NewPassword />

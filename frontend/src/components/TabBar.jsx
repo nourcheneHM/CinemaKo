@@ -3,15 +3,18 @@ import { NavLink, useLocation } from 'react-router'
 import { useScrolled } from '../hooks.js'
 import Icon from './Icon.jsx'
 
-const TABS = [['Home', '/', 'home'], ['Movies', '/movies', 'film'], ['Tickets', '/bookings', 'ticket'], ['My week', '/account/calendar', 'calendar'], ['Account', '/account', 'user']]
+const TABS = [['Home', '/', 'home'], ['Movies', '/movies', 'film'], ['My week', '/me/week', 'calendar'], ['Tickets', '/me/tickets', 'ticket'], ['Me', '/me/rewards', 'user']]
 
 /** The main places, under the thumb. Only on phones. */
 export default function TabBar() {
-  // Part of the account, but with a tab of its own
-  const isWeek = useLocation().pathname === '/account/calendar'
+  const { pathname } = useLocation()
+  // Me stands for the whole member area, except for the two pages that have a tab of their own
+  const isMe = pathname.startsWith('/me/') && !['/me/week', '/me/tickets'].includes(pathname)
   return (
     <nav className="tab-bar" aria-label="Quick links">
-      {TABS.map(([name, to, icon]) => <NavLink key={to} to={to} end={to === '/' || (to === '/account' && isWeek)}><Icon name={icon} />{name}</NavLink>)}
+      {TABS.map(([name, to, icon]) => (
+        <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive || (name === 'Me' && isMe) ? 'active' : '')}><Icon name={icon} />{name}</NavLink>
+      ))}
     </nav>
   )
 }

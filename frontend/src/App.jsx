@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutlet } from 'react-router'
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutlet, useParams } from 'react-router'
 import { setUnauthorizedHandler } from './api.js'
 import Footer from './components/Footer.jsx'
 import Header from './components/Header.jsx'
@@ -8,8 +8,6 @@ import { Skeleton } from './components/Status.jsx'
 import TabBar, { BackToTop } from './components/TabBar.jsx'
 import Toasts from './components/Toasts.jsx'
 import { useUser } from './hooks.js'
-import Account from './pages/Account.jsx'
-import Bookings from './pages/Bookings.jsx'
 import Checkout from './pages/Checkout.jsx'
 import { ConfirmEmail, ForgotPassword, ResetPassword } from './pages/EmailLinks.jsx'
 import { ErrorBoundary, NotFound } from './pages/Errors.jsx'
@@ -17,6 +15,7 @@ import Events from './pages/Events.jsx'
 import HallRequest from './pages/HallRequest.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
+import Me from './pages/me/Me.jsx'
 import Movie from './pages/Movie.jsx'
 import Movies from './pages/Movies.jsx'
 import Seats from './pages/Seats.jsx'
@@ -45,13 +44,15 @@ export default function App() {
             <Route path="checkout/:bookingId" element={<Checkout />} />
             <Route path="checkout/:bookingId/snacks" element={<Snacks />} />
             <Route path="bookings/:bookingId/success" element={<Success />} />
-            <Route path="bookings" element={<Bookings />} />
-            <Route path="account/:tab?" element={<Account />} />
             <Route path="private-hire" element={<HallRequest />} />
           </Route>
+          <Route path="bookings" element={<Navigate to="/me/tickets" replace />} />
+          <Route path="account/:tab?" element={<OldAccount />} />
           <Route path="*" element={<NotFound />} />
         </Route>
         <Route element={<RequireLogin />}>
+          <Route path="me" element={<Navigate to="/me/week" replace />} />
+          <Route path="me/:section" element={<Me />} />
           <Route path="admin/:section?" element={<Suspense fallback={<Skeleton className="skeleton-hall" />}><Admin /></Suspense>} />
         </Route>
       </Route>
@@ -61,10 +62,20 @@ export default function App() {
 
 function RequireLogin() {
   const location = useLocation()
-  return useUser() ? <Outlet /> : <Navigate to="/login" replace state={{ from: location.pathname }} />
+  return useUser() ? <Outlet /> : <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />
 }
 
-/** What the website and the admin area share. */
+/** Where the pages of the old account went. Emails already sent still link to them. */
+const MOVED = { profile: 'settings', security: 'settings', calendar: 'week', diary: 'films', bookings: 'tickets', requests: 'hire' }
+
+function OldAccount() {
+  const { tab = 'profile' } = useParams()
+  const { search } = useLocation()
+  if (!Object.hasOwn(MOVED, tab)) return <NotFound />
+  return <Navigate to={{ pathname: `/me/${MOVED[tab]}`, search, hash: tab === 'security' ? '#security' : '' }} replace />
+}
+
+/** What the website, the member area and the admin area share. */
 function Root() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -93,10 +104,8 @@ function Root() {
 function Layout() {
   const { pathname } = useLocation()
   const page = useOutlet()
-  // The account tabs change the path too, but stay one page
-  const pageKey = pathname.startsWith('/account') ? '/account' : pathname
   // Before the page's own effects, which may scroll to a #section
-  useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [pageKey])
+  useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [pathname])
   // While choosing seats and paying, the bottom of a phone screen belongs to the booking itself
   const isBooking = /\/showtimes\/|^\/checkout\//.test(pathname)
   return (
@@ -104,7 +113,7 @@ function Layout() {
       <Header />
       <main id="main" tabIndex={-1}>
         {/* No fade out: a page that is leaving would already read the next address */}
-        <motion.div key={pageKey} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
+        <motion.div key={pathname} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
           <ErrorBoundary>{page}</ErrorBoundary>
         </motion.div>
       </main>

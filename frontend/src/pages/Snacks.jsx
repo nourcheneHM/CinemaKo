@@ -62,7 +62,7 @@ function SnackStep({ held, secondsLeft }) {
   return (
     <div className="booking">
       <title>Snacks | CinemaKo</title>
-      <Breadcrumbs trail={[['Home', '/'], ['My bookings', '/bookings']]} page="Snacks" />
+      <Breadcrumbs trail={[['Home', '/'], ['Tickets', '/me/tickets']]} page="Snacks" />
       <Stepper current={2} links={[`/movies/${held.movieId}`, `/movies/${held.movieId}/showtimes/${held.showtimeId}`]} />
       <div className="booking-main">
         <h1>Add something to eat?</h1>

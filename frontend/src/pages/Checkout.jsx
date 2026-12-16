@@ -30,7 +30,7 @@ function Payment({ booking, secondsLeft }) {
   return (
     <div className="booking">
       <title>Checkout | CinemaKo</title>
-      <Breadcrumbs trail={[['Home', '/'], ['My bookings', '/bookings']]} page="Payment" />
+      <Breadcrumbs trail={[['Home', '/'], ['Tickets', '/me/tickets']]} page="Payment" />
       <Stepper current={3} links={[`/movies/${booking.movieId}`, `/movies/${booking.movieId}/showtimes/${booking.showtimeId}`, `/checkout/${booking.id}/snacks`]} />
       <div className="booking-main pay">
         <h1>Check and pay</h1>

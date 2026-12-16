@@ -1,4 +1,6 @@
-// Pure helpers for the calendar and the film diary. Showings come from /me/diary, newest first.
+import { monday } from './schedule.js'
+
+// Pure helpers for the member area. Showings come from /me/diary, newest first.
 
 /** Local day as "2026-12-16", for addresses and for comparing days. */
 export const dayKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -65,3 +67,31 @@ export const BADGES = [
   { name: 'Explorer', icon: 'compass', how: 'See films of 3 different genres', earned: (seen) => new Set(seen.map((show) => show.genre)).size >= 3 },
   { name: 'Popcorn fan', icon: 'snack', how: 'Order snacks with a film', earned: (seen) => seen.some((show) => show.snacks) },
 ]
+
+/** upcoming has the next one first and includes what is on now, past the latest first. */
+export function splitBookings(bookings, now) {
+  const isAhead = (booking) => ['HELD', 'PAID'].includes(booking.status) && new Date(booking.endsAt) > now
+  const byStart = (a, b) => a.startsAt.localeCompare(b.startsAt)
+  return { upcoming: bookings.filter(isAhead).sort(byStart), past: bookings.filter((booking) => !isAhead(booking)).sort(byStart).reverse() }
+}
+
+/** Paid tickets still to use before Monday. */
+export const ticketsThisWeek = (bookings, now) =>
+  splitBookings(bookings, now).upcoming.filter((booking) => booking.status === 'PAID' && new Date(booking.startsAt) < monday(now, 1)).length
+
+/** From this many films seen with us. Only a title: it changes no price. */
+const TIERS = [['Bronze', 0], ['Silver', 5], ['Gold', 15]]
+
+/** next is null at the top. */
+export function tierOf(visits) {
+  const i = TIERS.findLastIndex(([, from]) => visits >= from)
+  const above = TIERS[i + 1]
+  return { name: TIERS[i][0], next: above ? { name: above[0], left: above[1] - visits } : null }
+}
+
+/** For the avatar: "LS" for Leila Ben Salah, or the first letter of the email. */
+export function initials({ name, email }) {
+  const words = name?.trim().split(/\s+/) ?? []
+  const picked = words.length > 1 ? [words[0], words.at(-1)] : [words[0] || email]
+  return picked.map((word) => [...word][0]).join('').toUpperCase()
+}

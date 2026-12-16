@@ -5,10 +5,10 @@ import { Backdrop, Poster } from '../components/Artwork.jsx'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import { Button, ButtonLink } from '../components/Button.jsx'
 import DateStrip from '../components/DateStrip.jsx'
+import HeartButton from '../components/HeartButton.jsx'
 import Reviews from '../components/Reviews.jsx'
 import Status, { Empty, Skeleton } from '../components/Status.jsx'
 import { TrailerButton } from '../components/Trailer.jsx'
-import WatchButton from '../components/WatchButton.jsx'
 import { formatDate, formatDay, formatDuration, formatTime, groupByDay, price } from '../format.js'
 import { useFetch } from '../hooks.js'
 import { NotFound } from './Errors.jsx'
@@ -52,7 +52,7 @@ export default function Movie() {
                 <Button className="primary" onClick={() => document.getElementById('showtimes').scrollIntoView()}>See showtimes</Button>
               )}
               <TrailerButton movie={film} />
-              <WatchButton movie={film} />
+              <HeartButton film={film} withText />
             </div>
           </div>
         </div>

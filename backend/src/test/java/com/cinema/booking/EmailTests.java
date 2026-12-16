@@ -187,7 +187,7 @@ class EmailTests extends BookingTestBase {
 		long hire = requestHall(5);
 		decide(hire, "approve", "Use the <side> door").andExpect(status().isNoContent());
 		var approved = mail.await(ALICE, "Your hall request is approved", "Request: " + hire);
-		assertThat(approved.text()).contains("Note from us: Use the <side> door", "/account/requests");
+		assertThat(approved.text()).contains("Note from us: Use the <side> door", "/me/hire");
 		assertThat(approved.html()).contains("Use the &lt;side&gt; door");
 		decide(hire, "cancel", "The projector broke").andExpect(status().isNoContent());
 		assertThat(mail.await(ALICE, "We had to cancel your private hire", "Request: " + hire).text()).contains("The projector broke");

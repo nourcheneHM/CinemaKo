@@ -1,0 +1,65 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import BookingList from '../../components/BookingList.jsx'
+import { ButtonLink } from '../../components/Button.jsx'
+import Calendar from '../../components/Calendar.jsx'
+import Diary from '../../components/Diary.jsx'
+import HireList from '../../components/HireList.jsx'
+import SideLayout from '../../components/SideLayout.jsx'
+import { Empty } from '../../components/Status.jsx'
+import TabBar, { BackToTop } from '../../components/TabBar.jsx'
+import { initials, ticketsThisWeek, tierOf } from '../../diary.js'
+import { useFetch } from '../../hooks.js'
+import { MEMBER_LINKS } from '../../member.js'
+import Rewards from './Rewards.jsx'
+import Settings from './Settings.jsx'
+import Watchlist from './Watchlist.jsx'
+
+const PAGES = { week: Calendar, tickets: BookingList, watchlist: Watchlist, films: Diary, rewards: Rewards, hire: HireList, settings: Settings }
+
+/** The member area. What the sidebar needs is loaded once here and shared with the pages, so both always agree. */
+export default function Me() {
+  const { section } = useParams()
+  const [now] = useState(() => new Date())
+  const member = {
+    profile: useFetch('/me'),
+    loyalty: useFetch('/me/loyalty'),
+    diary: useFetch('/me/diary'),
+    bookings: useFetch('/me/bookings'),
+    requests: useFetch('/me/hall-requests'),
+  }
+  const name = MEMBER_LINKS.find(([key]) => key === section)?.[1] ?? 'Not found'
+  const Page = Object.hasOwn(PAGES, section) ? PAGES[section] : null
+  const badges = {
+    tickets: [ticketsThisWeek(member.bookings.data ?? [], now), 'this week'],
+    hire: [member.requests.data?.filter((request) => request.status === 'PENDING').length, 'waiting for an answer'],
+  }
+  return (
+    <div className="site has-tab-bar">
+      <title>{`${name} | CinemaKo`}</title>
+      <SideLayout base="/me" label="Member area" className="member-main" links={MEMBER_LINKS} badges={badges} section={section}
+        top={<MemberTop {...member} />} trail={[['Home', '/'], ['Me', '/me']]} page={name}>
+        {Page ? <><h1>{name}</h1><Page {...member} /></> : (
+          <Empty icon="search" title="This page doesn’t exist" action={<ButtonLink className="primary" to="/me/week">Go to my week</ButtonLink>} />
+        )}
+      </SideLayout>
+      <BackToTop />
+      <TabBar />
+    </div>
+  )
+}
+
+/** Who is logged in, with a link to what that earns. */
+function MemberTop({ profile, loyalty, diary }) {
+  const tier = tierOf(diary.data?.length ?? 0).name
+  const points = loyalty.data?.points
+  return (
+    <Link className={`member-top ${tier}`} to="/me/rewards" title="Your rewards">
+      <span className="avatar" aria-hidden="true">{profile.data && initials(profile.data)}</span>
+      <span className="member-name">
+        <strong>{profile.data?.name ?? profile.data?.email ?? 'Your account'}</strong>
+        {diary.data && points !== undefined && <small>{tier}, {points} {points === 1 ? 'point' : 'points'}</small>}
+      </span>
+    </Link>
+  )
+}

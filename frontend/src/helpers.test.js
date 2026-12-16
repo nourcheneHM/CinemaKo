@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addDays, addMonths, BADGES, dayKey, monthDays, parseDay, recap, startsIn } from './diary.js'
+import { addDays, addMonths, BADGES, dayKey, initials, monthDays, parseDay, recap, splitBookings, startsIn, ticketsThisWeek, tierOf } from './diary.js'
 import { customerName, formatCountdown, formatDuration, formatRange, matchesTitle, price, stillUrl, toLocalInput, youtubeId } from './format.js'
 import { strength } from './password.js'
 import { bestAvailable, curve, facing, seatState, toggleSeat } from './seats.js'
@@ -177,4 +177,21 @@ test('yearly recap and badges', () => {
   assert.deepEqual(earned([]), [])
   assert.deepEqual(earned(seen), ['First film', 'Explorer'])
   assert.deepEqual(earned(Array(10).fill(show(1, '2026-06-02T21:00', 'Drama', null, true))), ['First film', 'Regular', 'Night owl', 'Popcorn fan'])
+})
+
+test('upcoming tickets: next first, until the film is over', () => {
+  const now = new Date('2026-12-16T18:00Z') // a Wednesday
+  const booking = (id, status, startsAt, endsAt = startsAt) => ({ id, status, startsAt: `2026-12-${startsAt}:00Z`, endsAt: `2026-12-${endsAt}:00Z` })
+  const all = [booking(1, 'PAID', '22T18'), booking(2, 'PAID', '16T17', '16T19'), booking(3, 'PAID', '15T17'), booking(4, 'CANCELLED', '20T17'), booking(5, 'HELD', '19T17'), booking(6, 'PAID', '16T15', '16T18')]
+  const { upcoming, past } = splitBookings(all, now)
+  assert.deepEqual([upcoming.map((b) => b.id), past.map((b) => b.id)], [[2, 5, 1], [4, 6, 3]])
+  assert.equal(ticketsThisWeek(all, now), 1) // not the hold, and not next Tuesday
+})
+
+test('member tiers and initials', () => {
+  assert.deepEqual([0, 4, 5, 14, 15].map((visits) => tierOf(visits)), [
+    { name: 'Bronze', next: { name: 'Silver', left: 5 } }, { name: 'Bronze', next: { name: 'Silver', left: 1 } },
+    { name: 'Silver', next: { name: 'Gold', left: 10 } }, { name: 'Silver', next: { name: 'Gold', left: 1 } }, { name: 'Gold', next: null }])
+  const email = 'sami@example.com'
+  assert.deepEqual([{ name: 'Leila Ben Salah', email }, { name: ' amine ', email }, { name: null, email }].map(initials), ['LS', 'A', 'S'])
 })
