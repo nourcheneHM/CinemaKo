@@ -20,7 +20,8 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 
 	record BookingRow(Long id, String email, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt, Booking.Status status,
 			BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, Long invoiceNumber,
-			Instant paidAt, int durationMinutes, String stripeSessionId, String pickupCode, Instant snacksCollectedAt) {
+			Instant paidAt, int durationMinutes, String stripeSessionId, String pickupCode, Instant snacksCollectedAt,
+			boolean isEvent) {
 	}
 
 	record SeatRow(Long bookingId, String rowLabel, int number, SeatType type, BigDecimal price) {
@@ -50,7 +51,8 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 	String SELECT_ROW = """
 			select new com.cinema.booking.BookingRepository$BookingRow(
 			    b.id, u.email, m.id, st.id, m.title, h.name, st.startsAt, b.status, b.total, b.holdExpiresAt, b.ticketUsedAt,
-			    b.invoiceNumber, b.paidAt, m.durationMinutes, b.stripeSessionId, b.pickupCode, b.snacksCollectedAt)
+			    b.invoiceNumber, b.paidAt, m.durationMinutes, b.stripeSessionId, b.pickupCode, b.snacksCollectedAt,
+			    m.eventId is not null)
 			from Booking b join User u on u.id = b.userId join Showtime st on st.id = b.showtimeId
 			join Movie m on m.id = st.movieId join Hall h on h.id = st.hallId
 			""";

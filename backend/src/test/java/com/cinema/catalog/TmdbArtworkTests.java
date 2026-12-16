@@ -117,7 +117,7 @@ class TmdbArtworkTests {
 	}
 
 	private boolean needsArtwork(Movie movie) {
-		return movies.findByArtworkCheckedAtIsNull().stream().anyMatch(other -> other.getId().equals(movie.getId()));
+		return movies.findByArtworkCheckedAtIsNullAndEventIdIsNull().stream().anyMatch(other -> other.getId().equals(movie.getId()));
 	}
 
 	private Movie save(String title, Long tmdbId) {

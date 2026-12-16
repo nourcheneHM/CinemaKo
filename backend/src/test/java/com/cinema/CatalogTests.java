@@ -54,6 +54,7 @@ class CatalogTests {
 				{ "GET", "/showtimes" }, { "POST", "/showtimes" }, { "PUT", "/showtimes/1" }, { "DELETE", "/showtimes/1" },
 				{ "GET", "/events" }, { "POST", "/events" }, { "PUT", "/events/1" }, { "DELETE", "/events/1" },
 				{ "GET", "/hall-requests" }, { "POST", "/hall-requests/1/approve" }, { "POST", "/hall-requests/1/reject" },
+				{ "POST", "/hall-requests/1/cancel" }, { "GET", "/schedule?from=2026-12-14T00:00:00Z&to=2026-12-21T00:00:00Z" },
 				{ "POST", "/tickets/verify" } };
 		for (String[] route : routes) {
 			var method = HttpMethod.valueOf(route[0]);
@@ -135,6 +136,54 @@ class CatalogTests {
 	}
 
 	@Test
+	void anEventInAHallSellsSeatsAndReservesTheHall() throws Exception {
+		String json = eventJson(hall, NOON, "\"durationMinutes\":120,\"basePrice\":15");
+		admin(HttpMethod.POST, "/events", eventJson(hall, NOON, "\"durationMinutes\":120")).andExpect(status().isBadRequest());
+		var created = admin(HttpMethod.POST, "/events", json).andExpect(status().isCreated())
+			.andExpect(jsonPath("$.basePrice").value(15));
+		long event = id(created);
+		String body = created.andReturn().getResponse().getContentAsString();
+		int eventMovie = JsonPath.read(body, "$.movieId");
+		int showtime = JsonPath.read(body, "$.showtimeId");
+
+		// Bookable like a film, but not listed as one
+		mvc.perform(get("/api/movies/" + eventMovie + "/showtimes")).andExpect(jsonPath("$[0].id").value(showtime));
+		mvc.perform(get("/api/movies/" + eventMovie)).andExpect(jsonPath("$.eventId").value(event));
+		mvc.perform(get("/api/movies")).andExpect(jsonPath("$[*].id").value(not(hasItem(eventMovie))));
+		mvc.perform(get("/api/showtimes")).andExpect(jsonPath("$[*].id").value(not(hasItem(showtime))));
+		admin(HttpMethod.GET, "/showtimes", "").andExpect(jsonPath("$[*].id").value(not(hasItem(showtime))));
+		// and only changed as an event
+		admin(HttpMethod.PUT, "/movies/" + eventMovie, movieJson(90)).andExpect(status().isNotFound());
+		admin(HttpMethod.DELETE, "/movies/" + eventMovie, "").andExpect(status().isNotFound());
+		admin(HttpMethod.PUT, "/showtimes/" + showtime, showtimeJson(hall, NOON)).andExpect(status().isNotFound());
+		admin(HttpMethod.DELETE, "/showtimes/" + showtime, "").andExpect(status().isNotFound());
+		admin(HttpMethod.POST, "/showtimes", showtimeJson(hall, NOON).replace(":" + movie, ":" + eventMovie)).andExpect(status().isBadRequest());
+
+		// The hall is taken, also after the event has moved
+		admin(HttpMethod.PUT, "/events/" + event, json.replace(NOON.toString(), NOON.plus(5, ChronoUnit.HOURS).toString()))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.showtimeId").value(showtime));
+		createShowtime(hall, NOON).andExpect(status().isCreated());
+		createShowtime(hall, NOON.plus(6, ChronoUnit.HOURS)).andExpect(status().isConflict());
+	}
+
+	@Test
+	void anEventWithBookingsStaysAndOneWithoutCanLeaveTheHall() throws Exception {
+		String json = eventJson(hall, NOON, "\"durationMinutes\":120,\"basePrice\":15");
+		var created = admin(HttpMethod.POST, "/events", json);
+		long event = id(created);
+		admin(HttpMethod.PUT, "/events/" + event, eventJson(null, NOON, "\"durationMinutes\":null")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.showtimeId").isEmpty());
+		createShowtime(hall, NOON).andExpect(status().isCreated());
+
+		long other = id(admin(HttpMethod.POST, "/events", eventJson(hall, NOON.plus(1, ChronoUnit.DAYS), "\"durationMinutes\":60,\"basePrice\":15")));
+		db.sql("""
+				INSERT INTO bookings (user_id, showtime_id, status, total)
+				SELECT ?, s.id, 'PAID', 15 FROM showtimes s JOIN movies m ON m.id = s.movie_id WHERE m.event_id = ?
+				""").params(adminId(), other).update();
+		admin(HttpMethod.DELETE, "/events/" + other, "").andExpect(status().isConflict());
+	}
+
+	@Test
 	void customerRequestsAHallAndAdminDecidesOnce() throws Exception {
 		String json = "{\"hallId\":%d,\"startsAt\":\"%s\",\"endsAt\":\"%s\",\"guestCount\":20}";
 		String valid = json.formatted(hall, NOON, NOON.plus(3, ChronoUnit.HOURS));
@@ -197,6 +246,10 @@ class CatalogTests {
 		mvc.perform(get("/api/halls")).andExpect(status().isOk())
 			.andExpect(jsonPath("$[?(@.name == 'Grand Hall')].capacity").value(140))
 			.andExpect(jsonPath("$[?(@.name == 'catalog-test-hall')].capacity").value(0));
+	}
+
+	private static String eventJson(Long hallId, Instant startsAt, String more) {
+		return "{\"title\":\"Quiz night\",\"description\":\"Film trivia\",\"hallId\":%s,\"startsAt\":\"%s\",%s}".formatted(hallId, startsAt, more);
 	}
 
 	private long requestHall(Instant from, Instant to) throws Exception {

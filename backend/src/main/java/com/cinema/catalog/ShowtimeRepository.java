@@ -18,10 +18,11 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
 			from Showtime s join Movie m on m.id = s.movieId join Hall h on h.id = s.hallId
 			""";
 
-	@Query(SELECT_DTO + "order by s.startsAt, h.name")
+	/** Films only: events are listed and edited on their own. */
+	@Query(SELECT_DTO + "where m.eventId is null order by s.startsAt, h.name")
 	List<ShowtimeDto> findAllDtos();
 
-	@Query(SELECT_DTO + "where s.startsAt > :after order by s.startsAt, h.name")
+	@Query(SELECT_DTO + "where m.eventId is null and s.startsAt > :after order by s.startsAt, h.name")
 	List<ShowtimeDto> findUpcoming(Instant after);
 
 	@Query(SELECT_DTO + "where m.id = :movieId and s.startsAt > :after order by s.startsAt, h.name")
@@ -29,6 +30,8 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
 
 	@Query(SELECT_DTO + "where s.id = :id")
 	Optional<ShowtimeDto> findDtoById(Long id);
+
+	Optional<Showtime> findByMovieId(Long movieId);
 
 	/** Blocks admin edits of this showtime until the caller's transaction ends; other readers are not blocked. */
 	@Lock(LockModeType.PESSIMISTIC_READ)

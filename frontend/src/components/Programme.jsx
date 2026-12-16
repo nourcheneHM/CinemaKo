@@ -1,6 +1,7 @@
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
-import { formatDate, groupByDay } from '../format.js'
+import { formatDate, formatDay, formatTime, groupByDay } from '../format.js'
+import { useFetch } from '../hooks.js'
 import { ButtonLink } from './Button.jsx'
 import DateStrip from './DateStrip.jsx'
 import FilmCard from './FilmCard.jsx'
@@ -12,6 +13,7 @@ export function NowShowing({ programme, List = Rail, children }) {
   const films = programme.data?.nowShowing ?? []
   const days = groupByDay(films.flatMap((film) => film.showtimes).sort((a, b) => a.startsAt.localeCompare(b.startsAt)))
   const [chosenDay, setDay] = useState(null)
+  const privately = useFetch('/showtimes/private')
   const [day, dayShowtimes] = days.find(([name]) => name === chosenDay) ?? days[0] ?? []
 
   return (
@@ -35,6 +37,9 @@ export function NowShowing({ programme, List = Rail, children }) {
           </AnimatePresence>
         </List>
       )}
+      {privately.data?.filter((hire) => formatDay(hire.startsAt) === day).map((hire) => (
+        <p key={hire.hallName + hire.startsAt} className="quiet hall-closed">{hire.hallName}: private screening from {formatTime(hire.startsAt)} to {formatTime(hire.endsAt)}</p>
+      ))}
       {children}
     </section>
   )

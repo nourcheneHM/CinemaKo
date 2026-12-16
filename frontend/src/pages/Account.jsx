@@ -7,6 +7,7 @@ import { Button } from '../components/Button.jsx'
 import { ConfirmDialog } from '../components/Dialog.jsx'
 import Dialog from '../components/Dialog.jsx'
 import Field from '../components/Field.jsx'
+import HireList from '../components/HireList.jsx'
 import LogoutButton from '../components/LogoutButton.jsx'
 import NewPassword from '../components/NewPassword.jsx'
 import PasswordInput from '../components/PasswordInput.jsx'
@@ -15,7 +16,7 @@ import { useAction, useFetch } from '../hooks.js'
 import { toast } from '../toast.js'
 import { NotFound } from './Errors.jsx'
 
-const TABS = { profile: ['Profile', Profile], security: ['Security', Security], bookings: ['Bookings', BookingList] }
+const TABS = { profile: ['Profile', Profile], security: ['Security', Security], bookings: ['Bookings', BookingList], requests: ['My requests', HireList] }
 const LANGUAGES = [['en', 'English'], ['fr', 'Français'], ['ar', 'العربية']]
 const CurrentPassword = () => <PasswordInput label="Current password" name="currentPassword" autoComplete="current-password" />
 

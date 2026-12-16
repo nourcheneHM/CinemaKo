@@ -14,17 +14,21 @@ interface MovieRepository extends JpaRepository<Movie, Long> {
 			select new com.cinema.catalog.MovieDto(m.id, m.title, m.description, m.genre, m.durationMinutes, m.posterUrl,
 			    m.trailerUrl, m.releaseDate, m.tmdbId,
 			    (select i.id from MovieImage i where i.movieId = m.id and i.kind = POSTER),
-			    (select i.id from MovieImage i where i.movieId = m.id and i.kind = BACKDROP))
+			    (select i.id from MovieImage i where i.movieId = m.id and i.kind = BACKDROP), m.eventId)
 			from Movie m
 			""";
 
-	@Query(SELECT_DTO + "order by m.title")
+	@Query(SELECT_DTO + "where m.eventId is null order by m.title")
 	List<MovieDto> findAllDtos();
 
 	@Query(SELECT_DTO + "where m.id = :id")
 	Optional<MovieDto> findDtoById(Long id);
 
-	List<Movie> findByArtworkCheckedAtIsNull();
+	Optional<Movie> findByIdAndEventIdIsNull(Long id);
+
+	Optional<Movie> findByEventId(Long eventId);
+
+	List<Movie> findByArtworkCheckedAtIsNullAndEventIdIsNull();
 
 	/** Returns 0 if the film was edited in the meantime, because the pictures would belong to the old title. */
 	@Modifying

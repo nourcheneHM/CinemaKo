@@ -37,6 +37,9 @@ class Movie {
 	/** When TMDB was last asked for pictures, or null if it should be asked again. */
 	private Instant artworkCheckedAt;
 
+	/** Null for real films. Set on the hidden film that sells the seats of an event. */
+	private Long eventId;
+
 	Long getId() {
 		return id;
 	}
@@ -47,6 +50,16 @@ class Movie {
 
 	Long getTmdbId() {
 		return tmdbId;
+	}
+
+	/** Called with an event that takes place in a hall, so it has a length. */
+	void update(Long eventId, EventRequest event) {
+		this.eventId = eventId;
+		title = event.title();
+		description = event.description();
+		genre = "Event";
+		durationMinutes = event.durationMinutes();
+		posterUrl = event.imageUrl();
 	}
 
 	void update(MovieRequest request) {

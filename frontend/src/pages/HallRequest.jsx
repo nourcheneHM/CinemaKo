@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api.js'
-import { Button } from '../components/Button.jsx'
+import { Button, ButtonLink } from '../components/Button.jsx'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import Field from '../components/Field.jsx'
 import Status from '../components/Status.jsx'
@@ -29,8 +29,11 @@ export default function HallRequest() {
     return (
       <div className="page narrow">
         <h1 role="status">Request sent</h1>
-        <p>Our team will check whether the hall is free and contact you at the email on your account.</p>
-        <Button onClick={() => setSent(false)}>Request another date</Button>
+        <p>Our team will check whether the hall is free and answer by email. You can follow the request, or cancel it, under My requests.</p>
+        <div className="actions">
+          <ButtonLink className="primary" to="/account/requests">See my requests</ButtonLink>
+          <Button onClick={() => setSent(false)}>Request another date</Button>
+        </div>
       </div>
     )
   }

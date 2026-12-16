@@ -14,7 +14,7 @@ interface WaitlistRepository extends JpaRepository<WaitlistEntry, Long> {
 	record Place(Long showtimeId, Long position, Instant notifiedAt) {
 	}
 
-	record Offer(String email, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt) {
+	record Offer(String email, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt, boolean isEvent) {
 	}
 
 	/** Seats of showtime st that nobody holds or has paid for. */
@@ -65,7 +65,7 @@ interface WaitlistRepository extends JpaRepository<WaitlistEntry, Long> {
 	List<Long> tellNext(Instant now, Instant askedSince);
 
 	@Query("""
-			select new com.cinema.booking.WaitlistRepository$Offer(u.email, m.id, st.id, m.title, h.name, st.startsAt)
+			select new com.cinema.booking.WaitlistRepository$Offer(u.email, m.id, st.id, m.title, h.name, st.startsAt, m.eventId is not null)
 			from WaitlistEntry w join User u on u.id = w.userId join Showtime st on st.id = w.showtimeId
 			join Movie m on m.id = st.movieId join Hall h on h.id = st.hallId
 			where w.id = :id

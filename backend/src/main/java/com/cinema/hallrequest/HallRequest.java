@@ -14,7 +14,7 @@ import jakarta.persistence.Table;
 @Table(name = "hall_requests")
 class HallRequest {
 
-	enum Status { PENDING, APPROVED, REJECTED }
+	enum Status { PENDING, APPROVED, REJECTED, CANCELLED }
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -34,6 +34,8 @@ class HallRequest {
 
 	@Enumerated(EnumType.STRING)
 	private Status status = Status.PENDING;
+
+	private String adminNote;
 
 	protected HallRequest() {
 	}

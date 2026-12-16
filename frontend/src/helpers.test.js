@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatCountdown, formatDuration, matchesTitle, price, stillUrl, toLocalInput, youtubeId } from './format.js'
+import { customerName, formatCountdown, formatDuration, formatRange, matchesTitle, price, stillUrl, toLocalInput, youtubeId } from './format.js'
 import { strength } from './password.js'
 import { bestAvailable, curve, facing, seatState, toggleSeat } from './seats.js'
+import { layoutWeek, monday } from './schedule.js'
 import { changeQuantity, orderOf, snackNames } from './snacks.js'
 import { arrange } from './table.js'
 
@@ -119,4 +120,29 @@ test('snack orders: from a booking, one more or less, and as text', () => {
   assert.deepEqual(changeQuantity(order, 2, -1).quantities, { 1: 2 })
   assert.equal(changeQuantity({ quantities: { 1: 10 } }, 1, 1).quantities[1], 10)
   assert.equal(snackNames(snacks.slice(0, 2)), '2 x Popcorn, Popcorn (free)')
+})
+
+test('the week starts on Monday, also seen from a Sunday', () => {
+  for (const day of [14, 17, 20]) assert.equal(monday(new Date(2026, 11, day, 23)).getTime(), new Date(2026, 11, 14).getTime())
+  assert.equal(monday(new Date(2026, 11, 20), 1).getTime(), new Date(2026, 11, 21).getTime())
+  assert.equal(monday(new Date(2026, 11, 31), 1).getTime(), new Date(2027, 0, 4).getTime())
+})
+
+test('the schedule splits blocks at midnight and cuts them at the ends of the week', () => {
+  const iso = (day, hour) => new Date(2026, 11, day, hour).toISOString()
+  const block = (id, from, to) => ({ id, startsAt: iso(...from), endsAt: iso(...to) })
+  const { days, first, last } = layoutWeek([block(1, [14, 14], [14, 17]), block(2, [15, 21], [16, 2]), block(3, [13, 22], [14, 1]), block(4, [21, 9], [21, 12])], new Date(2026, 11, 14))
+  const parts = days.map((day) => day.parts.map(({ block, from, to }) => [block.id, from, to]))
+  assert.deepEqual(parts.slice(0, 3), [[[1, 14, 17], [3, 0, 1]], [[2, 21, 24]], [[2, 0, 2]]])
+  assert.equal(parts.slice(3).flat().length, 0)
+  assert.deepEqual([first, last], [0, 24])
+  assert.deepEqual([layoutWeek([], new Date()).first, layoutWeek([], new Date()).last], [12, 24])
+})
+
+test('ranges name the second day only when it differs, and customers without a name show their email', () => {
+  const at = (day, hour) => new Date(2026, 11, day, hour).toISOString()
+  assert.match(formatRange(at(17, 18), at(17, 21)), /^Thu,? 17 Dec, 18:00 to 21:00$/)
+  assert.match(formatRange(at(17, 18), at(18, 1)), /^Thu,? 17 Dec, 18:00 to Fri,? 18 Dec, 01:00$/)
+  assert.equal(customerName({ name: null, email: 'a@b.c' }), 'a@b.c')
+  assert.equal(customerName({ name: null, email: 'x@deleted.invalid' }), 'Deleted account')
 })

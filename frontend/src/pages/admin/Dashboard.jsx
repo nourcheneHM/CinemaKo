@@ -6,9 +6,8 @@ import { useFetch } from '../../hooks.js'
 
 const sum = (showings, key) => showings.reduce((total, showing) => total + showing[key], 0)
 
-export default function Dashboard() {
+export default function Dashboard({ requests }) {
   const today = useFetch('/admin/dashboard', 30_000)
-  const requests = useFetch('/admin/hall-requests')
   const waiting = requests.data?.filter((request) => request.status === 'PENDING').length
   if (!today.data) return <><h1>Today</h1><Status of={today}><Skeleton className="skeleton-row" lines={4} /></Status></>
 

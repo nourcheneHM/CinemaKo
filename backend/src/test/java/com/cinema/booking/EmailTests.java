@@ -183,6 +183,22 @@ class EmailTests extends BookingTestBase {
 	}
 
 	@Test
+	void theNoteAndCancellationsOfHallRequestsAreEmailed() throws Exception {
+		long hire = requestHall(5);
+		decide(hire, "approve", "Use the <side> door").andExpect(status().isNoContent());
+		var approved = mail.await(ALICE, "Your hall request is approved", "Request: " + hire);
+		assertThat(approved.text()).contains("Note from us: Use the <side> door", "/account/requests");
+		assertThat(approved.html()).contains("Use the &lt;side&gt; door");
+		decide(hire, "cancel", "The projector broke").andExpect(status().isNoContent());
+		assertThat(mail.await(ALICE, "We had to cancel your private hire", "Request: " + hire).text()).contains("The projector broke");
+
+		long own = requestHall(5);
+		decide(own, "approve", "See you then").andExpect(status().isNoContent());
+		mvc.perform(post("/api/hall-requests/" + own + "/cancel").with(user(alice))).andExpect(status().isNoContent());
+		assertThat(mail.await(ALICE, "Your hall request is cancelled", "Request: " + own).text()).doesNotContain("See you then");
+	}
+
+	@Test
 	void requestsDontWaitForASlowMailServerAndAFailedSendIsRetried() throws Exception {
 		mail.delayAndFailNext();
 		Instant before = Instant.now();
@@ -223,6 +239,12 @@ class EmailTests extends BookingTestBase {
 		return JsonPath.<Integer>read(mvc.perform(post("/api/hall-requests").with(user(alice))
 			.contentType(MediaType.APPLICATION_JSON).content(json)).andExpect(status().isCreated())
 			.andReturn().getResponse().getContentAsString(), "$.id");
+	}
+
+	private ResultActions decide(long id, String decision, String note) throws Exception {
+		return mvc.perform(post("/api/admin/hall-requests/" + id + "/" + decision)
+			.with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+			.contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"" + note + "\"}"));
 	}
 
 	private ResultActions decide(long id, String decision) throws Exception {

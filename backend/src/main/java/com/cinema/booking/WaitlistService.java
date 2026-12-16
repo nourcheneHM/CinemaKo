@@ -108,7 +108,7 @@ class WaitlistService {
 			try {
 				mailer.send(new Email(offer.email(), heading + ": " + offer.movieTitle(), heading,
 						List.of("You're next on the waitlist. We can't keep the seat for you, so book it soon: it goes to whoever is first."),
-						List.of(new Detail("Film", offer.movieTitle()), new Detail("When", Formats.dayAndTime(offer.startsAt())),
+						List.of(new Detail(offer.isEvent() ? "Event" : "Film", offer.movieTitle()), new Detail("When", Formats.dayAndTime(offer.startsAt())),
 								new Detail("Hall", offer.hallName())),
 						new Link("Choose your seat", frontendUrl + "/movies/" + offer.movieId() + "/showtimes/" + offer.showtimeId())));
 			}

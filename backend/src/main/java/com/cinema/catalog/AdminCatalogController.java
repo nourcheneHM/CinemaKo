@@ -54,7 +54,7 @@ class AdminCatalogController {
 	@PutMapping("/movies/{id}")
 	MovieDto updateMovie(@PathVariable Long id, @Valid @RequestBody MovieRequest request) {
 		showtimes.lockSchedule();
-		MovieDto saved = saveMovie(find(movies, id), request);
+		MovieDto saved = saveMovie(findFilm(id), request);
 		rejectOverlap(id); // a longer film can run into the next showtime
 		return saved;
 	}
@@ -62,6 +62,7 @@ class AdminCatalogController {
 	@DeleteMapping("/movies/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void deleteMovie(@PathVariable Long id) {
+		findFilm(id);
 		delete(movies, id);
 	}
 
@@ -74,17 +75,22 @@ class AdminCatalogController {
 	@ResponseStatus(HttpStatus.CREATED)
 	ShowtimeDto createShowtime(@Valid @RequestBody ShowtimeRequest request) {
 		showtimes.lockSchedule();
+		requireFilm(request.movieId());
 		return saveShowtime(new Showtime(), request);
 	}
 
 	@PutMapping("/showtimes/{id}")
 	ShowtimeDto updateShowtime(@PathVariable Long id, @Valid @RequestBody ShowtimeRequest request) {
 		showtimes.lockSchedule();
-		Showtime showtime = find(showtimes, id);
+		requireFilm(request.movieId());
+		return updateShowtime(findFilmShowtime(id), request);
+	}
+
+	private ShowtimeDto updateShowtime(Showtime showtime, ShowtimeRequest request) {
 		boolean hallChanged = !showtime.getHallId().equals(request.hallId());
 		ShowtimeDto saved = saveShowtime(showtime, request);
 		// Checked after the update has locked the row, so no hold can slip in between
-		if (hallChanged && showtimes.hasTakenSeats(id)) {
+		if (hallChanged && showtimes.hasTakenSeats(showtime.getId())) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Seats are already taken, the hall can't change");
 		}
 		return saved;
@@ -93,6 +99,7 @@ class AdminCatalogController {
 	@DeleteMapping("/showtimes/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void deleteShowtime(@PathVariable Long id) {
+		findFilmShowtime(id);
 		delete(showtimes, id);
 	}
 
@@ -104,17 +111,20 @@ class AdminCatalogController {
 	@PostMapping("/events")
 	@ResponseStatus(HttpStatus.CREATED)
 	EventDto createEvent(@Valid @RequestBody EventRequest request) {
+		showtimes.lockSchedule();
 		return saveEvent(new Event(), request);
 	}
 
 	@PutMapping("/events/{id}")
 	EventDto updateEvent(@PathVariable Long id, @Valid @RequestBody EventRequest request) {
+		showtimes.lockSchedule();
 		return saveEvent(find(events, id), request);
 	}
 
 	@DeleteMapping("/events/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void deleteEvent(@PathVariable Long id) {
+		stopSelling(id);
 		delete(events, id);
 	}
 
@@ -165,14 +175,54 @@ class AdminCatalogController {
 		if (request.hallId() != null && !halls.existsById(request.hallId())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown hall");
 		}
+		if (request.hallId() != null && (request.durationMinutes() == null || request.basePrice() == null)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An event in a hall needs a length and a seat price");
+		}
 		event.update(request);
-		return events.findDtoById(events.saveAndFlush(event).getId()).orElseThrow();
+		Long id = events.saveAndFlush(event).getId();
+		if (request.hallId() == null) {
+			stopSelling(id);
+		}
+		else {
+			Movie film = movies.findByEventId(id).orElseGet(Movie::new);
+			film.update(id, request);
+			Long filmId = movies.saveAndFlush(film).getId();
+			var times = new ShowtimeRequest(filmId, request.hallId(), request.startsAt(), request.basePrice());
+			showtimes.findByMovieId(filmId).ifPresentOrElse(showtime -> updateShowtime(showtime, times),
+					() -> saveShowtime(new Showtime(), times));
+		}
+		return events.findDtoById(id).orElseThrow();
+	}
+
+	/** Fails with 409 once the event has bookings, like deleting a showtime. */
+	private void stopSelling(Long eventId) {
+		movies.findByEventId(eventId).ifPresent(film -> {
+			showtimes.findByMovieId(film.getId()).ifPresent(showtime -> delete(showtimes, showtime.getId()));
+			delete(movies, film.getId());
+		});
+	}
+
+	/** The hidden film of an event only changes together with its event. */
+	private Movie findFilm(Long id) {
+		return movies.findByIdAndEventIdIsNull(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	private Showtime findFilmShowtime(Long id) {
+		Showtime showtime = find(showtimes, id);
+		findFilm(showtime.getMovieId());
+		return showtime;
+	}
+
+	private void requireFilm(Long id) {
+		if (movies.findByIdAndEventIdIsNull(id).isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown movie or hall");
+		}
 	}
 
 	private void rejectOverlap(Long movieId) {
 		if (showtimes.hasOverlap(movieId)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT,
-					"This overlaps another showtime or a private booking in the same hall");
+					"This overlaps another showtime, an event or a private booking in the same hall");
 		}
 	}
 

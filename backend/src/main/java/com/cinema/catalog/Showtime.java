@@ -29,6 +29,10 @@ public class Showtime {
 		return id;
 	}
 
+	Long getMovieId() {
+		return movieId;
+	}
+
 	public Long getHallId() {
 		return hallId;
 	}

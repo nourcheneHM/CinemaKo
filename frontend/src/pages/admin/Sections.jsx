@@ -7,11 +7,13 @@ import DataTable from '../../components/DataTable.jsx'
 import Dialog, { ConfirmDialog } from '../../components/Dialog.jsx'
 import Field from '../../components/Field.jsx'
 import Status, { Empty } from '../../components/Status.jsx'
-import { formatDate, formatDuration, formatShort, formatTime, price, STATUS_NAMES, toLocalInput } from '../../format.js'
+import { customerName, formatDate, formatDuration, formatRange, formatShort, price, REQUEST_STATUS, STATUS_NAMES, toLocalInput } from '../../format.js'
 import { useAction, useFetch } from '../../hooks.js'
 import { toast } from '../../toast.js'
+import Decision from './Decision.jsx'
 
 const optional = (value) => value.trim() || null
+const optionalNumber = (value) => (value ? Number(value) : null)
 const toIso = (value) => new Date(value).toISOString()
 
 export function Movies() {
@@ -32,7 +34,7 @@ export function Movies() {
         { name: 'trailerUrl', label: 'Trailer link (optional)', type: 'url', pattern: 'https://.*', maxLength: 500, hint: 'A YouTube link starting with https://', parse: optional },
         { name: 'posterUrl', label: 'Poster link (optional)', type: 'url', pattern: 'https://.*', maxLength: 500, hint: 'Left empty, the TMDB poster is used', parse: optional },
         { name: 'releaseDate', label: 'In the cinema from (optional)', type: 'date', hint: 'Shown under “Coming soon” until there are showtimes', parse: optional },
-        { name: 'tmdbId', label: 'TMDB number (optional)', type: 'number', min: 1, step: 1, hint: 'Only if the wrong poster was found: the number in the film’s address on themoviedb.org', parse: (v) => (v ? Number(v) : null) },
+        { name: 'tmdbId', label: 'TMDB number (optional)', type: 'number', min: 1, step: 1, hint: 'Only if the wrong poster was found: the number in the film’s address on themoviedb.org', parse: optionalNumber },
       ]}
     />
   )
@@ -72,12 +74,15 @@ export function Events() {
         { label: 'Title', value: (e) => e.title, show: (e) => <strong>{e.title}</strong> },
         { label: 'Starts', value: (e) => e.startsAt, text: (e) => formatShort(e.startsAt) },
         { label: 'Hall', value: (e) => e.hallName, text: (e) => e.hallName ?? 'Somewhere else' },
+        { label: 'Standard seat', value: (e) => e.basePrice, text: (e) => (e.basePrice == null ? 'No seats sold' : price(e.basePrice)) },
       ]}
       fields={[
         { name: 'title', label: 'Title', maxLength: 200, required: true },
         { name: 'description', label: 'Description', type: 'textarea', maxLength: 5000, required: true },
         { name: 'startsAt', label: 'Starts', type: 'datetime-local', required: true, parse: toIso, format: toLocalInput },
-        { name: 'hallId', label: 'Hall', type: 'select', options: [['', 'Somewhere else'], ...halls.data.map((h) => [h.id, h.name])], parse: (v) => (v ? Number(v) : null) },
+        { name: 'hallId', label: 'Hall', type: 'select', options: [['', 'Somewhere else'], ...halls.data.map((h) => [h.id, h.name])], parse: optionalNumber, hint: 'In a hall, people choose and pay for seats like for a film' },
+        { name: 'durationMinutes', label: 'Length in minutes', type: 'number', min: 1, max: 600, parse: optionalNumber, hint: 'Needed in a hall' },
+        { name: 'basePrice', label: 'Standard seat price', type: 'number', min: 0.01, max: 999999, step: 0.01, parse: optionalNumber, hint: 'Needed in a hall' },
         { name: 'imageUrl', label: 'Picture link (optional)', type: 'url', pattern: 'https://.*', maxLength: 500, parse: optional },
       ]}
     />
@@ -195,45 +200,35 @@ function Editor({ path, title, noun, icon, nameOf, columns, startSort, fields })
   )
 }
 
-const REQUEST_STATUS = { PENDING: 'Waiting', APPROVED: 'Approved', REJECTED: 'Rejected' }
 const tag = (status, names) => <span className={`status ${status}`}>{names[status]}</span>
 
-export function Requests() {
-  const requests = useFetch('/admin/hall-requests')
-  const [chosen, setChosen] = useState(null) // {request, approve}
-  const decide = useAction(async () => {
-    await api(`/admin/hall-requests/${chosen.request.id}/${chosen.approve ? 'approve' : 'reject'}`, { method: 'POST' })
-    toast(chosen.approve ? 'Approved. The hall is reserved and the customer gets an email.' : 'Rejected. The customer gets an email.')
-    setChosen(null)
-    requests.reload()
-  })
+export function Requests({ requests }) {
+  const [chosen, setChosen] = useState(null) // {request, decision}
+  const button = (request, decision, text) => (
+    <Button aria-label={`${text} the request from ${customerName(request)}`} onClick={() => setChosen({ request, decision })}>{text}</Button>
+  )
   return (
     <>
       <h1>Hall requests</h1>
       <DataTable list={requests} name="hall requests" startSort={{ index: 0, down: true }}
         empty={<Empty icon="hall" title="No requests yet">They arrive here when someone fills in the private hire page.</Empty>}
         columns={[
-          { label: 'When', value: (r) => r.startsAt, text: (r) => `${formatShort(r.startsAt)} to ${formatTime(r.endsAt)}` },
+          { label: 'When', value: (r) => r.startsAt, text: (r) => formatRange(r.startsAt, r.endsAt) },
           { label: 'Hall', value: (r) => r.hallName },
           { label: 'Guests', value: (r) => r.guestCount },
-          { label: 'From', long: true, value: (r) => r.email },
+          { label: 'From', long: true, value: (r) => [r.name, customerName({ email: r.email })].filter(Boolean).join(', ') },
           { label: 'Message', value: (r) => r.message },
+          { label: 'Our note', value: (r) => r.adminNote },
           { label: 'Status', value: (r) => REQUEST_STATUS[r.status], show: (r) => tag(r.status, REQUEST_STATUS) },
         ]}
-        actions={(request) => request.status === 'PENDING' && (
+        actions={(request) => (
           <>
-            <Button aria-label={`Approve the request from ${request.email}`} onClick={() => setChosen({ request, approve: true })}>Approve</Button>
-            <Button aria-label={`Reject the request from ${request.email}`} onClick={() => setChosen({ request, approve: false })}>Reject</Button>
+            {request.status === 'PENDING' && <>{button(request, 'approve', 'Approve')}{button(request, 'reject', 'Reject')}</>}
+            {request.status === 'APPROVED' && new Date(request.startsAt) > new Date() && button(request, 'cancel', 'Cancel')}
           </>
         )} />
       {chosen && (
-        <ConfirmDialog title={chosen.approve ? 'Approve this request?' : 'Reject this request?'} action={chosen.approve ? 'Approve' : 'Reject'}
-          busy={decide.busy} error={decide.error} onConfirm={decide.run} onClose={() => setChosen(null)}>
-          <p>
-            {chosen.request.hallName}, {formatShort(chosen.request.startsAt)} to {formatTime(chosen.request.endsAt)}.
-            {' '}{chosen.approve && 'The hall is blocked for that time. '}The customer is told by email, and it can’t be undone.
-          </p>
-        </ConfirmDialog>
+        <Decision {...chosen} onClose={() => setChosen(null)} onDone={() => { setChosen(null); requests.reload() }} />
       )}
     </>
   )
@@ -248,7 +243,7 @@ export function Bookings() {
         empty={<Empty icon="list" title="No bookings yet">They appear here as soon as someone holds a seat.</Empty>}
         columns={[
           { label: 'Number', value: (b) => b.id },
-          { label: 'Customer', long: true, value: (b) => b.email, text: (b) => (b.email.endsWith('@deleted.invalid') ? 'Deleted account' : b.email) },
+          { label: 'Customer', long: true, value: (b) => b.email, text: customerName },
           { label: 'Film', value: (b) => b.movieTitle, show: (b) => <strong>{b.movieTitle}</strong> },
           { label: 'Starts', value: (b) => b.startsAt, text: (b) => `${formatShort(b.startsAt)}, ${b.hallName}` },
           { label: 'Seats', value: (b) => b.seats },

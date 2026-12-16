@@ -13,6 +13,10 @@ export const formatDate = (iso) => date.format(new Date(iso))
 export const formatDay = (iso) => day.format(new Date(iso))
 export const formatShort = (iso) => `${shortDay.format(new Date(iso))}, ${formatTime(iso)}`
 
+/** "Thu 17 Dec, 18:00 to 21:00", with the second day only if it is another one. */
+export const formatRange = (from, to) =>
+  `${formatShort(from)} to ${formatDay(from) === formatDay(to) ? formatTime(to) : formatShort(to)}`
+
 export function formatDuration(minutes) {
   const hours = Math.floor(minutes / 60)
   return hours ? `${hours} h ${String(minutes % 60).padStart(2, '0')}` : `${minutes} min`
@@ -29,6 +33,11 @@ const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase
 export const matchesTitle = (film, query) => plain(query).split(/\s+/).every((word) => plain(film.title).includes(word))
 
 export const STATUS_NAMES = { HELD: 'Waiting for payment', PAID: 'Paid', CANCELLED: 'Not completed', REFUNDED: 'Refunded' }
+
+export const REQUEST_STATUS = { PENDING: 'Waiting for an answer', APPROVED: 'Approved', REJECTED: 'Rejected', CANCELLED: 'Cancelled' }
+
+/** The name they gave, or else the email. */
+export const customerName = ({ name, email }) => name ?? (email.endsWith('@deleted.invalid') ? 'Deleted account' : email)
 
 /** ISO date to the local value a datetime-local input needs. */
 export function toLocalInput(iso) {

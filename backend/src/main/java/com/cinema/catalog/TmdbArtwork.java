@@ -58,7 +58,7 @@ class TmdbArtwork {
 		if (key.isBlank()) {
 			return;
 		}
-		for (Movie movie : movies.findByArtworkCheckedAtIsNull()) {
+		for (Movie movie : movies.findByArtworkCheckedAtIsNullAndEventIdIsNull()) {
 			try {
 				fetch(movie);
 			}

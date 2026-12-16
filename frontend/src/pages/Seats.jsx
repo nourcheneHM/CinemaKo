@@ -79,7 +79,7 @@ export default function Seats() {
     return (
       <div className="page">
         <h1>This showing has already started</h1>
-        <p><Link to={`/movies/${movieId}`}>See other times for {movie.data.title}</Link></p>
+        <p><Link to={`/movies/${movieId}`}>{movie.data.eventId ? 'See the other events' : `See other times for ${movie.data.title}`}</Link></p>
       </div>
     )
   }
@@ -150,7 +150,7 @@ export default function Seats() {
     <div className="booking">
       <title>{`Choose seats for ${movie.data.title} | CinemaKo`}</title>
       <Backdrop movie={movie.data} className="is-blurred booking-backdrop" />
-      <Breadcrumbs trail={[['Home', '/'], ['Movies', '/movies'], [movie.data.title, `/movies/${movieId}`]]} page="Choose seats" />
+      <Breadcrumbs trail={movie.data.eventId ? [['Home', '/'], ['Events', '/events']] : [['Home', '/'], ['Movies', '/movies'], [movie.data.title, `/movies/${movieId}`]]} page="Choose seats" />
       <Stepper current={1} links={[`/movies/${movieId}`]} />
       <header className="booking-head">
         <h1>Choose your seats</h1>

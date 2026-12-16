@@ -20,7 +20,7 @@ class CalendarTests extends BookingTestBase {
 	void fileHasTheTimesInUtcAndKeepsSpecialCharactersAndLongTitles() {
 		String title = "Amélie; or, the \\ fabuleux destin 映画館で会いましょう 映画館で会いましょう 映画館で会いましょう";
 		var booking = new BookingRow(7L, "a@test.local", 1L, 2L, title, "Grand Hall", Instant.parse("2026-12-31T22:30:00Z"),
-				Booking.Status.PAID, null, null, null, 1L, null, 166, null, null, null);
+				Booking.Status.PAID, null, null, null, 1L, null, 166, null, null, null, false);
 		var seats = List.of(new SeatRow(7L, "D", 6, SeatType.STANDARD, null), new SeatRow(7L, "D", 7, SeatType.STANDARD, null));
 
 		String file = new String(CalendarFile.of(booking, seats), StandardCharsets.UTF_8);

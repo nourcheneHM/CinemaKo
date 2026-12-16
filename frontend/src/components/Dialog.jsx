@@ -30,14 +30,14 @@ export default function Dialog({ title, onClose, className = '', children }) {
   )
 }
 
-/** action is the text of the button that goes ahead. */
-export function ConfirmDialog({ title, action, busy, error, onConfirm, onClose, children }) {
+/** action is the text of the button that goes ahead, keep of the one that doesn't. */
+export function ConfirmDialog({ title, action, keep = 'Cancel', busy, error, onConfirm, onClose, children }) {
   return (
     <Dialog title={title} onClose={onClose}>
       {children}
       {error && <p className="notice error" role="alert">{error}</p>}
       <div className="actions end">
-        <Button autoFocus onClick={onClose}>Cancel</Button>
+        <Button autoFocus onClick={onClose}>{keep}</Button>
         <Button className="primary" disabled={busy} onClick={onConfirm}>{action}</Button>
       </div>
     </Dialog>

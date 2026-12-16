@@ -7,6 +7,7 @@ import com.cinema.auth.AccountDeleted;
 import com.cinema.catalog.HallRepository;
 import com.cinema.catalog.ShowtimeRepository;
 import com.cinema.hallrequest.HallRequestEmails.HallRequestEvent;
+import com.cinema.hallrequest.HallRequestEmails.Step;
 import com.cinema.hallrequest.HallRequestRepository.HallRequestDto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Future;
@@ -39,6 +40,10 @@ class HallRequestController {
 			@Min(1) @Max(1000) int guestCount, @Size(max = 2000) String message) {
 	}
 
+	/** Goes into the email to the customer. The whole body may be left out. */
+	record NoteRequest(@Size(max = 1000) String note) {
+	}
+
 	record CreatedDto(Long id, HallRequest.Status status) {
 	}
 
@@ -66,8 +71,25 @@ class HallRequestController {
 		}
 		var saved = requests.save(new HallRequest(Long.valueOf(jwt.getSubject()), request.hallId(), request.startsAt(),
 				request.endsAt(), request.guestCount(), request.message()));
-		events.publishEvent(new HallRequestEvent(saved.getId(), HallRequest.Status.PENDING));
+		events.publishEvent(new HallRequestEvent(saved.getId(), Step.RECEIVED));
 		return new CreatedDto(saved.getId(), HallRequest.Status.PENDING);
+	}
+
+	@GetMapping("/me/hall-requests")
+	List<HallRequestDto> myRequests(@AuthenticationPrincipal Jwt jwt) {
+		return requests.findDtosByUser(Long.valueOf(jwt.getSubject()));
+	}
+
+	@PostMapping("/hall-requests/{id}/cancel")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void cancelOwn(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+		Long userId = Long.valueOf(jwt.getSubject());
+		if (requests.cancelOwn(id, userId, Instant.now()) == 0) {
+			throw requests.existsByIdAndUserId(id, userId)
+					? new ResponseStatusException(HttpStatus.CONFLICT, "This request can't be cancelled any more")
+					: new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+		events.publishEvent(new HallRequestEvent(id, Step.CANCELLED_BY_CUSTOMER));
 	}
 
 	@GetMapping("/admin/hall-requests")
@@ -77,9 +99,9 @@ class HallRequestController {
 
 	@PostMapping("/admin/hall-requests/{id}/approve")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void approve(@PathVariable Long id) {
+	void approve(@PathVariable Long id, @Valid @RequestBody(required = false) NoteRequest note) {
 		showtimes.lockSchedule();
-		decide(id, HallRequest.Status.APPROVED);
+		decide(id, HallRequest.Status.APPROVED, note, Step.APPROVED);
 		if (requests.hasOverlap(id)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "The hall is already in use at that time");
 		}
@@ -87,24 +109,40 @@ class HallRequestController {
 
 	@PostMapping("/admin/hall-requests/{id}/reject")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void reject(@PathVariable Long id) {
-		decide(id, HallRequest.Status.REJECTED);
+	void reject(@PathVariable Long id, @Valid @RequestBody(required = false) NoteRequest note) {
+		decide(id, HallRequest.Status.REJECTED, note, Step.REJECTED);
 	}
 
-	/** An approved request stays, because it keeps the hall reserved, but without the message. */
+	/** The hall is free again at once, because only approved requests block it. */
+	@PostMapping("/admin/hall-requests/{id}/cancel")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void cancelApproved(@PathVariable Long id, @Valid @RequestBody(required = false) NoteRequest note) {
+		if (requests.cancelApproved(id, text(note), Instant.now()) == 0) {
+			throw requests.existsById(id)
+					? new ResponseStatusException(HttpStatus.CONFLICT, "Only an approved hire that hasn't started can be cancelled")
+					: new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+		events.publishEvent(new HallRequestEvent(id, Step.CANCELLED_BY_CINEMA));
+	}
+
+	/** An approved request stays, because it keeps the hall reserved, but without the messages. */
 	@EventListener
 	void accountDeleted(AccountDeleted event) {
 		requests.deleteUnapproved(event.userId());
 		requests.clearMessages(event.userId());
 	}
 
-	private void decide(Long id, HallRequest.Status status) {
-		if (requests.decide(id, status) == 0) {
+	private static String text(NoteRequest note) {
+		return note == null || note.note() == null || note.note().isBlank() ? null : note.note().strip();
+	}
+
+	private void decide(Long id, HallRequest.Status status, NoteRequest note, Step step) {
+		if (requests.decide(id, status, text(note)) == 0) {
 			throw requests.existsById(id)
 					? new ResponseStatusException(HttpStatus.CONFLICT, "This request was already decided")
 					: new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
-		events.publishEvent(new HallRequestEvent(id, status));
+		events.publishEvent(new HallRequestEvent(id, step));
 	}
 
 }

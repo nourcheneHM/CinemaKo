@@ -61,11 +61,11 @@ class BookingEmails {
 					new Link("Choose seats again", frontendUrl + "/movies/" + booking.movieId()));
 			case TICKET_USED -> email(booking, seats, snacks, "Your ticket was scanned",
 					"Your ticket was scanned on " + Formats.dayAndTime(booking.ticketUsedAt())
-							+ " and can't be used again. Enjoy the film!",
+							+ " and can't be used again. Enjoy!",
 					null);
 			case PAID -> {
 				var confirmed = email(booking, seats, snacks, "Your booking is confirmed",
-						"Show this QR code at the entrance. It covers all your seats. Your invoice is attached, and a calendar file that adds the film to your calendar.",
+						"Show this QR code at the entrance. It covers all your seats. Your invoice is attached, and a calendar file that adds it to your calendar.",
 						new Link("See your bookings", frontendUrl + "/bookings"));
 				yield new Email(confirmed.to(), confirmed.subject(), confirmed.heading(), confirmed.paragraphs(),
 						confirmed.details(), confirmed.link(), tokens.qrPng(booking.id()),
@@ -82,7 +82,7 @@ class BookingEmails {
 	private static Email email(BookingRow booking, List<SeatRow> seats, List<SnackRow> snacks, String heading,
 			String paragraph, Link link) {
 		var details = new ArrayList<Detail>();
-		details.add(new Detail("Film", booking.movieTitle()));
+		details.add(new Detail(booking.isEvent() ? "Event" : "Film", booking.movieTitle()));
 		details.add(new Detail("When", Formats.dayAndTime(booking.startsAt())));
 		details.add(new Detail("Hall", booking.hallName()));
 		// Empty once the seats were freed
