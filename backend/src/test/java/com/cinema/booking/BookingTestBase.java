@@ -133,7 +133,7 @@ abstract class BookingTestBase {
 	void aliceHolds(Long... seatIds) throws Exception {
 		booking = bookingId(hold(alice, seatIds).andExpect(status().isCreated()));
 		session = "cs_test_" + booking;
-		when(stripe.createSession(any(), any(), any(), any())).thenReturn(new CheckoutSession(session, "https://pay.test/1"));
+		when(stripe.createSession(any(), any(), any(), any(), any())).thenReturn(new CheckoutSession(session, "https://pay.test/1"));
 	}
 
 	ResultActions checkout(long user) throws Exception {

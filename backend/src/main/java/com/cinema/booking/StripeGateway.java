@@ -1,9 +1,11 @@
 package com.cinema.booking;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
 import com.cinema.booking.BookingRepository.SeatRow;
+import com.cinema.booking.BookingRepository.SnackRow;
 import com.stripe.StripeClient;
 import com.stripe.exception.StripeException;
 import com.stripe.net.RequestOptions;
@@ -51,7 +53,8 @@ class StripeGateway {
 		return StripeClient.builder().setApiKey(secretKey).setConnectTimeout(5_000).setReadTimeout(20_000).build();
 	}
 
-	CheckoutSession createSession(Long bookingId, String movieTitle, List<SeatRow> seats, Instant expiresAt) {
+	CheckoutSession createSession(Long bookingId, String movieTitle, List<SeatRow> seats, List<SnackRow> snacks,
+			Instant expiresAt) {
 		var params = SessionCreateParams.builder()
 			.setMode(SessionCreateParams.Mode.PAYMENT)
 			// Card only: other methods can confirm days later, long after the hold is gone
@@ -65,6 +68,8 @@ class StripeGateway {
 			.setSuccessUrl(frontendUrl + "/bookings/" + bookingId + "/success")
 			.setCancelUrl(frontendUrl + "/checkout/" + bookingId)
 			.addAllLineItem(seats.stream().map(seat -> lineItem(movieTitle, seat)).toList())
+			.addAllLineItem(snacks.stream().filter(snack -> snack.points() == 0)
+				.map(snack -> lineItem(snack.name(), snack.price(), snack.quantity())).toList())
 			.build();
 		try {
 			var session = stripe.v1().checkout().sessions().create(params);
@@ -101,11 +106,15 @@ class StripeGateway {
 	private static LineItem lineItem(String movieTitle, SeatRow seat) {
 		String name = "%s, seat %s%d (%s)".formatted(movieTitle, seat.rowLabel(), seat.number(),
 				seat.type().name().toLowerCase());
+		return lineItem(name, seat.price(), 1);
+	}
+
+	private static LineItem lineItem(String name, BigDecimal price, long quantity) {
 		return LineItem.builder()
-			.setQuantity(1L)
+			.setQuantity(quantity)
 			.setPriceData(LineItem.PriceData.builder()
 				.setCurrency(CURRENCY)
-				.setUnitAmount(seat.price().movePointRight(2).longValueExact())
+				.setUnitAmount(price.movePointRight(2).longValueExact())
 				.setProductData(LineItem.PriceData.ProductData.builder().setName(name).build())
 				.build())
 			.build();

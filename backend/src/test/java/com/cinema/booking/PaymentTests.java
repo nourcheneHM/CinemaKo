@@ -45,7 +45,7 @@ class PaymentTests extends BookingTestBase {
 		@SuppressWarnings("unchecked")
 		ArgumentCaptor<List<BookingRepository.SeatRow>> lines = ArgumentCaptor.forClass(List.class);
 		var sessionEnd = ArgumentCaptor.forClass(Instant.class);
-		verify(stripe).createSession(eq(booking), eq("hold-test"), lines.capture(), sessionEnd.capture());
+		verify(stripe).createSession(eq(booking), eq("hold-test"), lines.capture(), eq(List.of()), sessionEnd.capture());
 		assertThat(lines.getValue()).extracting(line -> line.price().toString()).containsExactly("10.01", "15.02");
 
 		Instant holdEnd = db.sql("SELECT hold_expires_at FROM bookings WHERE id = ?").param(booking)
@@ -60,7 +60,7 @@ class PaymentTests extends BookingTestBase {
 		checkout(bob).andExpect(status().isNotFound());
 		expire(booking);
 		checkout(alice).andExpect(status().isConflict());
-		verify(stripe, never()).createSession(any(), any(), any(), any());
+		verify(stripe, never()).createSession(any(), any(), any(), any(), any());
 	}
 
 	@Test
@@ -70,7 +70,7 @@ class PaymentTests extends BookingTestBase {
 		checkout(alice).andExpect(status().isOk()).andExpect(jsonPath("$.url").value("https://pay.test/1"));
 		when(stripe.findOpenUrl(booking, session)).thenReturn(null);
 		checkout(alice).andExpect(status().isConflict());
-		verify(stripe, times(1)).createSession(any(), any(), any(), any());
+		verify(stripe, times(1)).createSession(any(), any(), any(), any(), any());
 	}
 
 	@Test

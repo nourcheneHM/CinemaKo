@@ -3,13 +3,19 @@ package com.cinema.booking;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.cinema.booking.BookingRepository.BookingRow;
 import com.cinema.booking.BookingRepository.SeatRow;
+import com.cinema.booking.BookingRepository.SnackRow;
 import com.cinema.mail.Formats;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -21,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,31 +43,52 @@ class BookingController {
 	record VerifyRequest(@NotBlank @Size(max = 200) String token) {
 	}
 
+	/** quantities is keyed by snack id. freeSnackId is paid with loyalty points. */
+	record SnackOrder(@NotNull @Size(max = 20) Map<@NotNull Long, @NotNull @Min(1) @Max(10) Integer> quantities,
+			Long freeSnackId) {
+	}
+
+	record PickupRequest(@NotBlank @Size(max = 20) String code) {
+	}
+
+	record LoyaltyDto(String memberNumber, long points, int freeSnackPoints) {
+	}
+
+	record SnackDto(Long snackId, String name, int quantity, BigDecimal total, int points) {
+	}
+
 	record SeatDto(String label, String type, BigDecimal price) {
 	}
 
 	/** seats is empty once a booking is cancelled or refunded, because its seats were freed. */
 	record BookingDto(Long id, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt,
-			Booking.Status status, BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, List<SeatDto> seats) {
+			Booking.Status status, BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, List<SeatDto> seats,
+			List<SnackDto> snacks, boolean checkoutStarted, String pickupCode, Instant snacksCollectedAt) {
 
-		static BookingDto of(BookingRow row, List<SeatRow> seats) {
+		static BookingDto of(BookingRow row, List<SeatRow> seats, List<SnackRow> snacks) {
 			return new BookingDto(row.id(), row.movieId(), row.showtimeId(), row.movieTitle(), row.hallName(),
 					row.startsAt(), row.status(), row.total(), row.holdExpiresAt(), row.ticketUsedAt(), seats.stream()
 						.map(seat -> new SeatDto(seat.rowLabel() + seat.number(), seat.type().name(), seat.price()))
-						.toList());
+						.toList(),
+					snacks.stream()
+						.map(snack -> new SnackDto(snack.snackId(), snack.name(), snack.quantity(), snack.total(), snack.points()))
+						.toList(),
+					row.stripeSessionId() != null, row.pickupCode(), row.snacksCollectedAt());
 		}
 
 	}
 
 	private final BookingRepository bookings;
 	private final PaymentService payments;
+	private final SnackOrderService snackOrders;
 	private final TicketTokens tokens;
 	private final ApplicationEventPublisher events;
 
-	BookingController(BookingRepository bookings, PaymentService payments, TicketTokens tokens,
+	BookingController(BookingRepository bookings, PaymentService payments, SnackOrderService snackOrders, TicketTokens tokens,
 			ApplicationEventPublisher events) {
 		this.bookings = bookings;
 		this.payments = payments;
+		this.snackOrders = snackOrders;
 		this.tokens = tokens;
 		this.events = events;
 	}
@@ -69,9 +97,27 @@ class BookingController {
 	List<BookingDto> myBookings(@AuthenticationPrincipal Jwt jwt) {
 		Long userId = Long.valueOf(jwt.getSubject());
 		var seats = bookings.findSeatsByUser(userId).stream().collect(Collectors.groupingBy(SeatRow::bookingId));
+		var snacks = bookings.findSnacksByUser(userId).stream().collect(Collectors.groupingBy(SnackRow::bookingId));
 		return bookings.findRowsByUser(userId).stream()
-			.map(row -> BookingDto.of(row, seats.getOrDefault(row.id(), List.of())))
+			.map(row -> BookingDto.of(row, seats.getOrDefault(row.id(), List.of()),
+					snacks.getOrDefault(row.id(), List.of())))
 			.toList();
+	}
+
+	@GetMapping("/me/loyalty")
+	LoyaltyDto loyalty(@AuthenticationPrincipal Jwt jwt) {
+		Long userId = Long.valueOf(jwt.getSubject());
+		return new LoyaltyDto("%06d".formatted(userId), bookings.countPoints(userId, 0L), SnackOrderService.FREE_SNACK_POINTS);
+	}
+
+	@PutMapping("/bookings/{id}/snacks")
+	BookingDto orderSnacks(@PathVariable Long id, @Valid @RequestBody SnackOrder order, @AuthenticationPrincipal Jwt jwt) {
+		snackOrders.order(id, Long.valueOf(jwt.getSubject()), order.quantities(), order.freeSnackId());
+		return find(id);
+	}
+
+	private BookingDto find(Long id) {
+		return BookingDto.of(bookings.findRow(id), bookings.findSeats(id), bookings.findSnacks(id));
 	}
 
 	@PostMapping("/bookings/{id}/checkout")
@@ -112,7 +158,21 @@ class BookingController {
 					? "This ticket was already used on " + Formats.dayAndTime(booking.ticketUsedAt()) : "This booking isn't paid");
 		}
 		events.publishEvent(new BookingEvent(id, BookingEvent.Type.TICKET_USED));
-		return BookingDto.of(booking, bookings.findSeats(id));
+		return find(id);
+	}
+
+	/** The snack bar types the code from the ticket and hands over what is on the list, once. */
+	@PostMapping("/admin/snacks/pickup")
+	@Transactional
+	BookingDto collectSnacks(@Valid @RequestBody PickupRequest request) {
+		Long id = bookings.findIdByPickupCode(request.code().strip().toUpperCase(Locale.ROOT))
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "No order has this code"));
+		if (bookings.collectSnacks(id, Instant.now()) == 0) {
+			var collectedAt = bookings.findRow(id).snacksCollectedAt();
+			throw new ResponseStatusException(HttpStatus.CONFLICT, collectedAt == null ? "This booking isn't paid"
+					: "These snacks were already picked up on " + Formats.dayAndTime(collectedAt));
+		}
+		return find(id);
 	}
 
 }

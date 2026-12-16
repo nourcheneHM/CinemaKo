@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 
 import com.cinema.booking.BookingRepository.BookingRow;
 import com.cinema.booking.BookingRepository.SeatRow;
+import com.cinema.booking.BookingRepository.SnackRow;
 import com.cinema.mail.Email;
 import com.cinema.mail.Email.Attachment;
 import com.cinema.mail.Email.Detail;
@@ -43,31 +44,32 @@ class BookingEmails {
 			return; // deleted in the meantime
 		}
 		var seats = bookings.findSeats(event.bookingId());
+		var snacks = bookings.findSnacks(event.bookingId());
 		mailer.send(switch (event.type()) {
-			case HELD -> email(booking, seats, "Your seats are held until " + Formats.time(booking.holdExpiresAt()),
+			case HELD -> email(booking, seats, snacks, "Your seats are held until " + Formats.time(booking.holdExpiresAt()),
 					"Pay before " + Formats.time(booking.holdExpiresAt()) + " to keep your seats. After that, other people can book them.",
 					payLink("Pay for your seats", booking));
-			case EXPIRED -> email(booking, seats, "Your hold has expired",
+			case EXPIRED -> email(booking, seats, snacks, "Your hold has expired",
 					"We didn't receive a payment in time, so your seats are free again. If a payment still comes through, we refund it automatically.",
 					new Link("Choose seats again", frontendUrl + "/movies/" + booking.movieId()));
-			case PAYMENT_FAILED -> email(booking, seats, "Your payment didn't go through",
+			case PAYMENT_FAILED -> email(booking, seats, snacks, "Your payment didn't go through",
 					"Your card wasn't charged. Your seats are still held until " + Formats.time(booking.holdExpiresAt())
 							+ ", so you can try again or use another card.",
 					payLink("Try again", booking));
-			case REFUNDED -> email(booking, seats, "Your payment was refunded",
+			case REFUNDED -> email(booking, seats, snacks, "Your payment was refunded",
 					"Your payment arrived after the hold had ended, and the seats were no longer yours. We have refunded the full amount to your card. Banks usually need 5 to 10 days to show it.",
 					new Link("Choose seats again", frontendUrl + "/movies/" + booking.movieId()));
-			case TICKET_USED -> email(booking, seats, "Your ticket was scanned",
+			case TICKET_USED -> email(booking, seats, snacks, "Your ticket was scanned",
 					"Your ticket was scanned on " + Formats.dayAndTime(booking.ticketUsedAt())
 							+ " and can't be used again. Enjoy the film!",
 					null);
 			case PAID -> {
-				var confirmed = email(booking, seats, "Your booking is confirmed",
+				var confirmed = email(booking, seats, snacks, "Your booking is confirmed",
 						"Show this QR code at the entrance. It covers all your seats. Your invoice is attached, and a calendar file that adds the film to your calendar.",
 						new Link("See your bookings", frontendUrl + "/bookings"));
 				yield new Email(confirmed.to(), confirmed.subject(), confirmed.heading(), confirmed.paragraphs(),
 						confirmed.details(), confirmed.link(), tokens.qrPng(booking.id()),
-						List.of(new Attachment(Invoice.number(booking) + ".pdf", "application/pdf", Invoice.pdf(booking, seats)),
+						List.of(new Attachment(Invoice.number(booking) + ".pdf", "application/pdf", Invoice.pdf(booking, seats, snacks)),
 								new Attachment(CalendarFile.filename(booking), CalendarFile.TYPE, CalendarFile.of(booking, seats))));
 			}
 		});
@@ -77,7 +79,8 @@ class BookingEmails {
 		return new Link(label, frontendUrl + "/checkout/" + booking.id());
 	}
 
-	private static Email email(BookingRow booking, List<SeatRow> seats, String heading, String paragraph, Link link) {
+	private static Email email(BookingRow booking, List<SeatRow> seats, List<SnackRow> snacks, String heading,
+			String paragraph, Link link) {
 		var details = new ArrayList<Detail>();
 		details.add(new Detail("Film", booking.movieTitle()));
 		details.add(new Detail("When", Formats.dayAndTime(booking.startsAt())));
@@ -86,6 +89,13 @@ class BookingEmails {
 		if (!seats.isEmpty()) {
 			details.add(new Detail("Seats", seats.stream().map(seat -> seat.rowLabel() + seat.number())
 				.collect(Collectors.joining(", "))));
+		}
+		if (!snacks.isEmpty()) {
+			details.add(new Detail("Snacks", snacks.stream().map(snack -> snack.quantity() + " x " + snack.name())
+				.collect(Collectors.joining(", "))));
+		}
+		if (booking.pickupCode() != null) {
+			details.add(new Detail("Snack pickup code", booking.pickupCode()));
 		}
 		details.add(new Detail("Total", Formats.price(booking.total())));
 		details.add(new Detail("Booking", booking.id().toString()));

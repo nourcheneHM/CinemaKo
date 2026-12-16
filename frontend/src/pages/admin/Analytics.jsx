@@ -53,6 +53,7 @@ function Films({ films }) {
   return (
     <section aria-labelledby="film-revenue">
       <h2 id="film-revenue">Revenue per film</h2>
+      <p className="quiet">Seats and the snacks sold with them.</p>
       <ul className="bars">
         {films.map((film) => {
           const details = `${count(film.soldSeats, 'seat')} in ${count(film.showings, 'showing')}`

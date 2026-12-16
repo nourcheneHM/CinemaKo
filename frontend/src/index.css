@@ -332,7 +332,7 @@ hr { width: 100%; margin: 0.5rem 0; border: 0; border-top: 1px solid var(--line)
 .booking .pay { justify-items: start; padding-top: 1.5rem; }
 .phone-bar { display: none; }
 
-.stepper ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 48rem; }
+.stepper ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 56rem; }
 .stepper li { position: relative; display: grid; gap: 0.5rem; justify-items: start; color: var(--quiet); font-weight: 600; }
 .stepper li:not(:last-child)::after { content: ''; position: absolute; top: 1rem; left: 2.5rem; right: 0.5rem; height: 2px; background: var(--line); }
 .stepper .is-done::after { background: var(--gold) !important; }
@@ -407,7 +407,33 @@ hr { width: 100%; margin: 0.5rem 0; border: 0; border-top: 1px solid var(--line)
 .countdown strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; color: var(--gold); }
 .countdown.urgent strong { color: var(--alert); }
 
+/* Snacks */
+.menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 1.5rem; }
+.menu li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: center; align-content: start; padding: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); transition: border-color 0.2s; }
+.menu .is-chosen { border-color: var(--gold); }
+.menu-picture { grid-column: 1 / -1; height: 10rem; border-radius: 4px; background: #2a1514; overflow: hidden; }
+.menu-picture img { width: 100%; height: 100%; object-fit: contain; }
+.menu-text { grid-column: 1 / -1; display: grid; gap: 0.5rem; }
+.menu h2 { font-size: 1.25rem; }
+.quantity { display: flex; align-items: center; gap: 0.5rem; }
+.quantity output { min-width: 1.5rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.free-snack { max-width: 24rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+
+/* Reviews */
+.star { color: var(--edge); }
+.star.is-on { color: var(--gold); }
+.reviews { display: grid; gap: 1.5rem; max-width: 48rem; }
+.reviews > ul { display: grid; gap: 1.5rem; }
+.reviews > ul > li { display: grid; gap: 0.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.reviews .stars { margin-right: 0.5rem; }
+.review-text { overflow-wrap: anywhere; white-space: pre-line; }
+.star-input { display: flex; margin: 0 0 0 -0.5rem; padding: 0; border: 0; }
+.star-input label { position: relative; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 4px; font-size: 2rem; line-height: 1; cursor: pointer; }
+.star-input input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.star-input label:has(:focus-visible) { outline: 3px solid var(--gold); }
+
 /* Tickets */
+.pickup strong { display: block; color: var(--red); font-size: 2rem; letter-spacing: 0.15em; }
 .ticket { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; max-width: 56rem; border-radius: 8px; background: var(--text); color: #1c0f0f; }
 .ticket-text { display: grid; gap: 1.5rem; align-content: start; padding: 2rem; }
 .ticket h2 { font-size: clamp(2.5rem, 6vw, 4rem); color: var(--red); }
@@ -499,6 +525,12 @@ input:hover, select:hover, textarea:hover { border-color: var(--text); }
 .lost .actions { justify-content: center; }
 
 /* Account */
+.member { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 30rem); gap: 1.5rem 4rem; justify-content: space-between; align-items: center; padding-bottom: 3rem; border-bottom: 1px solid var(--line); }
+.member-card { display: grid; align-content: space-between; aspect-ratio: 1.6; padding: 1.5rem; border-radius: 12px; background: linear-gradient(120deg, #f4d592, var(--gold) 45%, #b98a35); color: #1c0f0f; box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.5); }
+.member-card h2 { font-size: 1.75rem; }
+.member-points strong { margin-right: 0.25rem; font-size: 4.5rem; }
+.member-text { display: grid; gap: 1rem; }
+.skeleton-card { height: 15rem; max-width: 24rem; border-radius: 12px; }
 .account .section-head { margin: 0; }
 .setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); gap: 1.5rem 4rem; justify-content: space-between; padding-bottom: 3rem; border-bottom: 1px solid var(--line); }
 .setting:last-of-type { border: 0; }
@@ -605,6 +637,8 @@ td strong { font-weight: 650; }
 .pager p { margin-right: auto; }
 .pager .button { min-height: 2.5rem; padding: 0 1rem; }
 .check-ticket { display: grid; gap: 1.5rem; max-width: 40rem; }
+.check-ticket section { gap: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.pickup-list { font-size: 1.25rem; font-weight: 650; }
 .skeleton-line { height: 3.5rem; }
 .skeleton-booking { height: 8rem; }
 
@@ -622,7 +656,7 @@ td strong { font-weight: 650; }
   .admin-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; height: 3.5rem; padding: 0 0.25rem 0 var(--gutter); border-bottom: 1px solid var(--line); background: rgb(14 7 7 / 0.94); }
   .admin-main { padding-top: 1.5rem; }
   .has-tab-bar { --bottom: 4rem; padding-bottom: calc(var(--bottom) + env(safe-area-inset-bottom)); }
-  .booking, .page.split, .home-events, .setting, .faq { grid-template-columns: minmax(0, 1fr); }
+  .booking, .page.split, .home-events, .setting, .member, .faq { grid-template-columns: minmax(0, 1fr); }
   .page.split { gap: 2rem; }
   .booking > .panel { position: static; }
   .events li { grid-template-columns: 6rem minmax(0, 1fr); gap: 1rem 1.5rem; }
@@ -659,7 +693,12 @@ td strong { font-weight: 650; }
   .ticket-code { min-width: 0; border-left: 0; border-top: 3px dotted #c9b5a6; }
   .ticket-code::before, .ticket-code::after { top: calc(-0.75rem - 1.5px); bottom: auto; left: -0.75rem; }
   .ticket-code::after { left: auto; right: -0.75rem; }
-  .stepper li { font-size: 0.875rem; }
+  .stepper li { font-size: 0.8125rem; }
+  .menu { gap: 1rem; }
+  .menu li { grid-template-columns: 5rem minmax(0, 1fr) auto; }
+  .menu-picture { grid-column: 1; height: 5rem; }
+  .menu-text { grid-column: 2 / -1; }
+  .menu strong { grid-column: 1 / 3; }
   .hall-3d { height: 60vh; }
   .poster-wall { grid-template-columns: repeat(4, 1fr); }
   .booking > .breadcrumbs { display: none; } /* the steps below say the same, and the seats need the room */

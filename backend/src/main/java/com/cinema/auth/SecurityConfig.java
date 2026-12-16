@@ -51,7 +51,8 @@ class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
-				.requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/showtimes/**", "/api/events/**", "/api/halls").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/showtimes/**", "/api/events/**", "/api/halls", "/api/snacks")
+				.permitAll()
 				// Stripe has no login; the webhook checks its signature instead
 				.requestMatchers(HttpMethod.POST, "/api/stripe/webhook").permitAll()
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")

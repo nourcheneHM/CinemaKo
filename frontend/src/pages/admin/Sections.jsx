@@ -84,6 +84,61 @@ export function Events() {
   )
 }
 
+const KINDS = { SNACK: 'Snack', COMBO: 'Combo' }
+
+export function Snacks() {
+  return (
+    <Editor
+      path="/admin/snacks" title="Snacks" noun="snack" icon="snack" startSort={{ index: 1, down: true }} nameOf={(s) => s.name}
+      columns={[
+        { label: 'Name', value: (s) => s.name, show: (s) => <span className="cell-film">{s.imageUrl && <img src={s.imageUrl} alt="" width="40" height="40" />}<strong>{s.name}</strong></span> },
+        { label: 'Kind', value: (s) => KINDS[s.kind] },
+        { label: 'Price', value: (s) => s.price, text: (s) => price(s.price) },
+        { label: 'On the menu', value: (s) => (s.available ? 'Yes' : 'No') },
+      ]}
+      fields={[
+        { name: 'name', label: 'Name', maxLength: 100, required: true },
+        { name: 'description', label: 'Description', maxLength: 300, required: true },
+        { name: 'kind', label: 'Kind', type: 'select', options: Object.entries(KINDS), hint: 'Points can buy a snack, not a combo' },
+        { name: 'price', label: 'Price', type: 'number', min: 0.01, max: 9999, step: 0.01, required: true, parse: Number },
+        { name: 'imageUrl', label: 'Picture link (optional)', pattern: '(https:/|/snacks)/[^ ]+', maxLength: 500, hint: 'Starting with https://', title: 'A link starting with https://', parse: optional },
+        { name: 'available', label: 'On the menu', type: 'select', options: [['true', 'Yes'], ['false', 'No, sold out for now']], parse: (v) => v === 'true', format: String },
+      ]}
+    />
+  )
+}
+
+export function Reviews() {
+  const reviews = useFetch('/admin/reviews')
+  const toggle = useAction(async (review) => {
+    await api(`/admin/reviews/${review.id}/hidden`, { method: 'PUT', body: { hidden: !review.hidden } })
+    toast(review.hidden ? 'The review is visible again.' : 'The review is hidden.')
+    reviews.reload()
+  })
+  return (
+    <>
+      <h1>Reviews</h1>
+      <p className="quiet">Hidden reviews disappear from the film page and don’t count in its average.</p>
+      {toggle.error && <p className="notice error" role="alert">{toggle.error}</p>}
+      <DataTable list={reviews} name="reviews" startSort={{ index: 4, down: true }}
+        empty={<Empty icon="star" title="No reviews yet">People can write one after the film they paid for has ended.</Empty>}
+        columns={[
+          { label: 'Film', value: (r) => r.movieTitle, show: (r) => <strong>{r.movieTitle}</strong> },
+          { label: 'Stars', value: (r) => r.stars },
+          { label: 'Review', long: true, value: (r) => r.text },
+          { label: 'From', long: true, value: (r) => r.email },
+          { label: 'Written', value: (r) => r.createdAt, text: (r) => formatShort(r.createdAt) },
+          { label: 'Status', value: (r) => (r.hidden ? 'Hidden' : 'Visible') },
+        ]}
+        actions={(review) => (
+          <Button aria-label={`${review.hidden ? 'Show' : 'Hide'} the review of ${review.movieTitle} from ${review.email}`} disabled={toggle.busy} onClick={() => toggle.run(review)}>
+            {review.hidden ? 'Show' : 'Hide'}
+          </Button>
+        )} />
+    </>
+  )
+}
+
 /** List, create, edit and delete for one kind of record. fields make the form, columns the table. */
 function Editor({ path, title, noun, icon, nameOf, columns, startSort, fields }) {
   const list = useFetch(path)
@@ -204,29 +259,51 @@ export function Bookings() {
   )
 }
 
-export function Tickets() {
+/** A form for one code: typed, pasted or scanned. children(booking) is shown when the server accepts it. */
+function CodeForm({ path, name, label, button, children, ...input }) {
   const [accepted, setAccepted] = useState(null)
-  const verify = useAction(async (formElement) => {
+  const check = useAction(async (element) => {
     setAccepted(null)
-    const token = new FormData(formElement).get('token').trim()
-    setAccepted(await api('/admin/tickets/verify', { method: 'POST', body: { token } }))
-    formElement.reset()
+    setAccepted(await api(path, { method: 'POST', body: { [name]: element[name].value.trim() } }))
+    element.reset()
   })
+  return (
+    <>
+      <form onSubmit={(event) => { event.preventDefault(); check.run(event.target) }}>
+        <Field label={label} name={name} autoComplete="off" required {...input} />
+        <Button type="submit" className="primary" disabled={check.busy}>{button}</Button>
+      </form>
+      {check.error && <p className="notice error" role="alert">{check.error}</p>}
+      {accepted && <div className="notice good" role="status">{children(accepted)}</div>}
+    </>
+  )
+}
+
+export function Tickets() {
   return (
     <div className="check-ticket">
       <h1>Scan tickets</h1>
       <p className="quiet">Each ticket works once. A USB scanner types the code and presses Enter by itself; you can also paste it.</p>
-      <form onSubmit={(event) => { event.preventDefault(); verify.run(event.target) }}>
-        <Field label="Ticket code" name="token" maxLength={200} autoComplete="off" autoFocus required />
-        <Button type="submit" className="primary" disabled={verify.busy}>Check ticket</Button>
-      </form>
-      {verify.error && <p className="notice error" role="alert">{verify.error}</p>}
-      {accepted && (
-        <div className="notice good" role="status">
-          <p><strong>Valid ticket, now marked as used.</strong> Check that the film and time match this showing.</p>
-          <BookingSummary booking={accepted} />
-        </div>
-      )}
+      <CodeForm path="/admin/tickets/verify" name="token" label="Ticket code" button="Check ticket" maxLength={200} autoFocus>
+        {(booking) => (
+          <>
+            <p><strong>Valid ticket, now marked as used.</strong> Check that the film and time match this showing.</p>
+            <BookingSummary booking={booking} />
+          </>
+        )}
+      </CodeForm>
+      <section aria-labelledby="pickup">
+        <h2 id="pickup">Hand out snacks</h2>
+        <p className="quiet">Type the six-character pickup code on the customer’s ticket. It works once.</p>
+        <CodeForm path="/admin/snacks/pickup" name="code" label="Pickup code" button="Check code" maxLength={20}>
+          {(booking) => (
+            <>
+              <p><strong>Hand over these snacks.</strong> They’re now marked as picked up.</p>
+              <ul className="pickup-list">{booking.snacks.map((snack, i) => <li key={i}>{snack.quantity} x {snack.name}</li>)}</ul>
+            </>
+          )}
+        </CodeForm>
+      </section>
     </div>
   )
 }

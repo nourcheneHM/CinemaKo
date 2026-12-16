@@ -25,6 +25,9 @@ export default function BookingSummary({ booking }) {
         {booking.seats.map((seat) => (
           <li key={seat.label}><strong>{seat.label}</strong><span>{TYPE_NAMES[seat.type]}</span><span>{price(seat.price)}</span></li>
         ))}
+        {booking.snacks.map((snack, i) => (
+          <li key={i}><strong>{snack.quantity} x</strong><span>{snack.name}</span><span>{snack.points ? `${snack.points} points` : price(snack.total)}</span></li>
+        ))}
       </ul>
       <p className="total"><span>Total</span> <strong>{price(booking.total)}</strong></p>
     </div>

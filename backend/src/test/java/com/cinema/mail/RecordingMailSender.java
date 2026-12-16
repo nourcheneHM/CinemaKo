@@ -67,6 +67,11 @@ public class RecordingMailSender extends JavaMailSenderImpl {
 		received.clear();
 	}
 
+	/** Who got an email with this subject, in the order it was sent. */
+	public List<String> recipients(String subject) {
+		return received.stream().filter(email -> email.subject().startsWith(subject)).map(Received::to).toList();
+	}
+
 	/** Waits for an email with this recipient, subject and piece of plain text. */
 	public Received await(String to, String subject, String text) {
 		return Awaitility.await().atMost(Duration.ofSeconds(15))

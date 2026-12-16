@@ -20,6 +20,7 @@ import Login from './pages/Login.jsx'
 import Movie from './pages/Movie.jsx'
 import Movies from './pages/Movies.jsx'
 import Seats from './pages/Seats.jsx'
+import Snacks from './pages/Snacks.jsx'
 import Success from './pages/Success.jsx'
 
 // Visitors never need it
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="confirm-email" element={<ConfirmEmail />} />
           <Route element={<RequireLogin />}>
             <Route path="checkout/:bookingId" element={<Checkout />} />
+            <Route path="checkout/:bookingId/snacks" element={<Snacks />} />
             <Route path="bookings/:bookingId/success" element={<Success />} />
             <Route path="bookings" element={<Bookings />} />
             <Route path="account/:tab?" element={<Account />} />

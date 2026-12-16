@@ -30,6 +30,8 @@ export default function Seats() {
   const seatMap = useFetch(`/showtimes/${showtimeId}/seats`, 5000)
   const bookings = useFetch(user ? '/me/bookings' : null)
 
+  const waitlist = useFetch(user ? '/me/waitlist' : null, 30_000)
+
   const [selectedIds, setSelectedIds] = useState(state?.seatIds ?? []) // kept through the login page
   const [in3D, setIn3D] = useState(false)
   const [viewSeatId, setViewSeatId] = useState(null)
@@ -62,6 +64,13 @@ export default function Seats() {
     seatMap.reload()
   })
 
+  const wait = useAction(async (method) => {
+    if (!user) return navigate('/login', { state: { from: pathname } })
+    await api(`/showtimes/${showtimeId}/waitlist`, { method })
+    toast(method === 'POST' ? 'You’re on the waitlist.' : 'You left the waitlist.')
+    waitlist.reload()
+  })
+
   const showtime = showtimes.data?.find((s) => s.id === Number(showtimeId))
   if ([movie, seatMap].some(({ error }) => [400, 404].includes(error?.status))) return <NotFound what="showing" />
   if (!movie.data) return <div className="page"><Status of={movie} /></div>
@@ -81,6 +90,8 @@ export default function Seats() {
   const chosen = seats.filter((seat) => selectedIds.includes(seat.id) && seat.status === 'FREE')
   const lost = holdSeats.busy || release.busy ? []
     : seats.filter((seat) => selectedIds.includes(seat.id) && seat.status !== 'FREE' && !mineLabels.includes(seatLabel(seat)))
+  const full = !hold && seats.every((seat) => seat.status !== 'FREE')
+  const place = waitlist.data?.find((p) => p.showtimeId === Number(showtimeId))
   const viewSeat = seats.find((seat) => seat.id === viewSeatId)
 
   function toggle(seat) {
@@ -126,8 +137,10 @@ export default function Seats() {
 
   // Shown in the panel and, on phones, in a bar that stays at the bottom
   const action = hold
-    ? <ButtonLink className="primary" to={`/checkout/${hold.id}`}>Continue to payment</ButtonLink>
-    : (
+    ? <ButtonLink className="primary" to={`/checkout/${hold.id}/snacks`}>Continue</ButtonLink>
+    : full ? !place?.position && (
+      <Button className="primary" disabled={wait.busy} onClick={() => wait.run('POST')}>{user ? 'Join the waitlist' : 'Log in to join the waitlist'}</Button>
+    ) : (
       <Button className="primary" disabled={!chosen.length || holdSeats.busy} onClick={() => holdSeats.run(chosen.map((seat) => seat.id))}>
         {user ? 'Hold seats for 10 minutes' : 'Log in to hold seats'}
       </Button>
@@ -148,7 +161,7 @@ export default function Seats() {
       </header>
 
       <div className="booking-main" ref={stage}>
-        {!hold && (
+        {!hold && !full && (
           <form className="best" onSubmit={(event) => { event.preventDefault(); chooseBest(Number(event.target.count.value)) }}>
             <label>Seats together
               <select name="count" defaultValue="2">{Array.from({ length: MAX_SEATS }, (_, i) => <option key={i}>{i + 1}</option>)}</select>
@@ -193,6 +206,19 @@ export default function Seats() {
             <Button disabled={release.busy} onClick={() => release.run(heldSeats.map((seat) => seat.id))}>Change seats</Button>
             {release.error && <p className="notice error" role="alert">{release.error}</p>}
           </>
+        ) : full ? (
+          <>
+            <h2>This showing is full</h2>
+            <div role="status">
+              {place?.position
+                ? <p>You’re <strong>number {place.position}</strong> on the waitlist. We’ll email you when a seat comes free. Be quick then: we can’t keep it for you.</p>
+                : place ? <p>We emailed you about a free seat, but it’s taken again. You can join the waitlist once more.</p>
+                  : <p>Join the waitlist and we’ll email you when a seat comes free, first come, first served.</p>}
+            </div>
+            {action}
+            {place?.position && <Button disabled={wait.busy} onClick={() => wait.run('DELETE')}>Leave the waitlist</Button>}
+            {wait.error && <p className="notice error" role="alert">{wait.error}</p>}
+          </>
         ) : (
           <>
             <h2>{chosen.length ? `${chosen.length} ${chosen.length === 1 ? 'seat' : 'seats'} chosen` : 'Choose your seats'}</h2>
@@ -210,7 +236,7 @@ export default function Seats() {
         )}
       </aside>
       <div className="phone-bar">
-        <p><strong>{(hold ? mineLabels : chosen.map(seatLabel)).join(', ') || 'No seats yet'}</strong></p>
+        <p><strong>{(hold ? mineLabels : chosen.map(seatLabel)).join(', ') || (full ? place?.position ? `Number ${place.position} on the waitlist` : 'This showing is full' : 'No seats yet')}</strong></p>
         {action}
       </div>
     </div>

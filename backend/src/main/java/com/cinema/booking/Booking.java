@@ -3,6 +3,7 @@ package com.cinema.booking;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.ElementCollection;
@@ -24,6 +25,11 @@ class Booking {
 
 	@Embeddable
 	record BookedSeat(Long showtimeId, Long seatId, BigDecimal price) {
+	}
+
+	/** Name and price as ordered. A snack paid with points has price 0. */
+	@Embeddable
+	record BookedSnack(Long snackId, String name, BigDecimal price, int quantity, int points) {
 	}
 
 	@Id
@@ -55,6 +61,14 @@ class Booking {
 	@CollectionTable(name = "booking_seats", joinColumns = @JoinColumn(name = "booking_id"))
 	private List<BookedSeat> seats;
 
+	@ElementCollection
+	@CollectionTable(name = "booking_snacks", joinColumns = @JoinColumn(name = "booking_id"))
+	private List<BookedSnack> snacks;
+
+	private String pickupCode;
+
+	private Instant snacksCollectedAt;
+
 	protected Booking() {
 	}
 
@@ -65,7 +79,19 @@ class Booking {
 		this.status = Status.HELD;
 		this.holdExpiresAt = holdExpiresAt;
 		this.seats = seats;
-		this.total = seats.stream().map(BookedSeat::price).reduce(BigDecimal.ZERO, BigDecimal::add);
+		this.snacks = List.of();
+		updateTotal();
+	}
+
+	void order(List<BookedSnack> snacks) {
+		this.snacks = snacks;
+		updateTotal();
+	}
+
+	private void updateTotal() {
+		total = Stream.concat(seats.stream().map(BookedSeat::price),
+				snacks.stream().map(snack -> snack.price().multiply(BigDecimal.valueOf(snack.quantity()))))
+			.reduce(BigDecimal.ZERO, BigDecimal::add);
 	}
 
 	void startCheckout(String stripeSessionId, Instant holdExpiresAt) {
@@ -73,10 +99,12 @@ class Booking {
 		this.holdExpiresAt = holdExpiresAt;
 	}
 
-	void pay(long invoiceNumber, Instant paidAt) {
+	/** pickupCode is only kept when there are snacks to pick up. */
+	void pay(long invoiceNumber, Instant paidAt, String pickupCode) {
 		this.status = Status.PAID;
 		this.invoiceNumber = invoiceNumber;
 		this.paidAt = paidAt;
+		this.pickupCode = snacks.isEmpty() ? null : pickupCode;
 	}
 
 	Long getId() {

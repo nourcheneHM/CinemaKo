@@ -20,10 +20,19 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 
 	record BookingRow(Long id, String email, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt, Booking.Status status,
 			BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, Long invoiceNumber,
-			Instant paidAt, int durationMinutes) {
+			Instant paidAt, int durationMinutes, String stripeSessionId, String pickupCode, Instant snacksCollectedAt) {
 	}
 
 	record SeatRow(Long bookingId, String rowLabel, int number, SeatType type, BigDecimal price) {
+	}
+
+	/** snackId is null once the snack was deleted from the menu. */
+	record SnackRow(Long bookingId, Long snackId, String name, BigDecimal price, int quantity, int points) {
+
+		BigDecimal total() {
+			return price.multiply(BigDecimal.valueOf(quantity));
+		}
+
 	}
 
 	/** total is null when nothing was sold. */
@@ -41,7 +50,7 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 	String SELECT_ROW = """
 			select new com.cinema.booking.BookingRepository$BookingRow(
 			    b.id, u.email, m.id, st.id, m.title, h.name, st.startsAt, b.status, b.total, b.holdExpiresAt, b.ticketUsedAt,
-			    b.invoiceNumber, b.paidAt, m.durationMinutes)
+			    b.invoiceNumber, b.paidAt, m.durationMinutes, b.stripeSessionId, b.pickupCode, b.snacksCollectedAt)
 			from Booking b join User u on u.id = b.userId join Showtime st on st.id = b.showtimeId
 			join Movie m on m.id = st.movieId join Hall h on h.id = st.hallId
 			""";
@@ -51,11 +60,42 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 			from Booking b join b.seats bs join Seat s on s.id = bs.seatId
 			""";
 
+	String SELECT_SNACKS = """
+			select new com.cinema.booking.BookingRepository$SnackRow(b.id, s.snackId, s.name, s.price, s.quantity, s.points)
+			from Booking b join b.snacks s
+			""";
+
 	@Query(SELECT_ROW + "where b.userId = :userId order by b.id desc")
 	List<BookingRow> findRowsByUser(Long userId);
 
 	@Query(SELECT_SEATS + "where b.userId = :userId order by s.rowLabel, s.number")
 	List<SeatRow> findSeatsByUser(Long userId);
+
+	@Query(SELECT_SNACKS + "where b.userId = :userId order by s.points, s.name")
+	List<SnackRow> findSnacksByUser(Long userId);
+
+	@Query(SELECT_SNACKS + "where b.id = :id order by s.points, s.name")
+	List<SnackRow> findSnacks(Long id);
+
+	/**
+	 * Loyalty points: one for every whole dinar of each paid booking, minus those spent. A held booking has spent its
+	 * points too; they come back by themselves if it is never paid. exceptId is left out, to change its order.
+	 */
+	@Query(value = """
+			SELECT CAST(
+			    coalesce((SELECT sum(floor(total)) FROM bookings WHERE user_id = :userId AND status = 'PAID'), 0)
+			    - coalesce((SELECT sum(s.points) FROM booking_snacks s JOIN bookings b ON b.id = s.booking_id
+			        WHERE b.user_id = :userId AND b.status IN ('HELD', 'PAID') AND b.id <> :exceptId), 0) AS BIGINT)
+			""", nativeQuery = true)
+	long countPoints(Long userId, Long exceptId);
+
+	@Query("select b.id from Booking b where b.pickupCode = :code")
+	Optional<Long> findIdByPickupCode(String code);
+
+	/** Returns 1 for the first time and 0 for any later one, even when two arrive together. */
+	@Modifying
+	@Query("update Booking b set b.snacksCollectedAt = :now where b.id = :id and b.status = PAID and b.snacksCollectedAt is null")
+	int collectSnacks(Long id, Instant now);
 
 	@Query(SELECT_ROW + "order by b.id desc")
 	List<BookingRow> findAllRows();

@@ -28,7 +28,7 @@ export default function Success() {
       <div className="page">
         <title>Your ticket | CinemaKo</title>
         <Breadcrumbs trail={[['Home', '/'], ['My bookings', '/bookings']]} page="Your ticket" />
-        <Stepper current={3} />
+        <Stepper current={4} />
         <h1 role="status">You’re booked</h1>
         <motion.div initial={{ opacity: 0, y: 48 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 18 }}>
           <Ticket booking={booking} />
@@ -49,7 +49,7 @@ export default function Success() {
   return (
     <div className="page">
       <title>Confirming your payment | CinemaKo</title>
-      <Stepper current={2} />
+      <Stepper current={3} />
       <h1>Confirming your payment</h1>
       <p role="status">
         {patience > 0

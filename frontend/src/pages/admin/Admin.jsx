@@ -11,7 +11,7 @@ import { toast } from '../../toast.js'
 import { ErrorBoundary } from '../Errors.jsx'
 import Analytics from './Analytics.jsx'
 import Dashboard from './Dashboard.jsx'
-import { Bookings, Events, Movies, Requests, Showtimes, Tickets } from './Sections.jsx'
+import { Bookings, Events, Movies, Requests, Reviews, Showtimes, Snacks, Tickets } from './Sections.jsx'
 
 const SECTIONS = {
   dashboard: ['Dashboard', 'dashboard', Dashboard],
@@ -19,6 +19,8 @@ const SECTIONS = {
   movies: ['Movies', 'film', Movies],
   showtimes: ['Showtimes', 'clock', Showtimes],
   events: ['Events', 'calendar', Events],
+  snacks: ['Snacks', 'snack', Snacks],
+  reviews: ['Reviews', 'star', Reviews],
   requests: ['Hall requests', 'hall', Requests],
   tickets: ['Scan tickets', 'scan', Tickets],
   bookings: ['Bookings', 'list', Bookings],

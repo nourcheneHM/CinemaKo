@@ -29,13 +29,15 @@ class AdminCatalogController {
 	private final ShowtimeRepository showtimes;
 	private final EventRepository events;
 	private final HallRepository halls;
+	private final SnackRepository snacks;
 
 	AdminCatalogController(MovieRepository movies, ShowtimeRepository showtimes, EventRepository events,
-			HallRepository halls) {
+			HallRepository halls, SnackRepository snacks) {
 		this.movies = movies;
 		this.showtimes = showtimes;
 		this.events = events;
 		this.halls = halls;
+		this.snacks = snacks;
 	}
 
 	@GetMapping("/movies")
@@ -114,6 +116,34 @@ class AdminCatalogController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void deleteEvent(@PathVariable Long id) {
 		delete(events, id);
+	}
+
+	@GetMapping("/snacks")
+	List<SnackDto> listSnacks() {
+		return snacks.findAllByOrderByKindDescName().stream().map(Snack::toDto).toList();
+	}
+
+	@PostMapping("/snacks")
+	@ResponseStatus(HttpStatus.CREATED)
+	SnackDto createSnack(@Valid @RequestBody SnackRequest request) {
+		return saveSnack(new Snack(), request);
+	}
+
+	@PutMapping("/snacks/{id}")
+	SnackDto updateSnack(@PathVariable Long id, @Valid @RequestBody SnackRequest request) {
+		return saveSnack(find(snacks, id), request);
+	}
+
+	/** Orders keep the name and price they were made with. */
+	@DeleteMapping("/snacks/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void deleteSnack(@PathVariable Long id) {
+		delete(snacks, id);
+	}
+
+	private SnackDto saveSnack(Snack snack, SnackRequest request) {
+		snack.update(request);
+		return snacks.saveAndFlush(snack).toDto();
 	}
 
 	private MovieDto saveMovie(Movie movie, MovieRequest request) {

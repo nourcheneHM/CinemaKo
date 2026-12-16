@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { formatCountdown, formatDuration, matchesTitle, price, stillUrl, toLocalInput, youtubeId } from './format.js'
 import { strength } from './password.js'
 import { bestAvailable, curve, facing, seatState, toggleSeat } from './seats.js'
+import { changeQuantity, orderOf, snackNames } from './snacks.js'
 import { arrange } from './table.js'
 
 test('prices are shown in dinars with three decimals', () => {
@@ -106,4 +107,16 @@ test('tables search, sort and page', () => {
   // The last page of a search that became shorter
   const view = arrange(rows, columns, { page: 7, size: 2 })
   assert.deepEqual([view.page, view.pages, view.total, view.first, view.rows.length], [1, 2, 3, 2, 1])
+})
+
+test('snack orders: from a booking, one more or less, and as text', () => {
+  const snacks = [{ snackId: 1, name: 'Popcorn', quantity: 2, points: 0 }, { snackId: 1, name: 'Popcorn', quantity: 1, points: 100 },
+    { snackId: null, name: 'Deleted since', quantity: 1, points: 0 }]
+  const order = orderOf({ snacks })
+  assert.deepEqual(order, { quantities: { 1: 2 }, freeSnackId: 1 })
+  assert.deepEqual(changeQuantity(order, 2, 1), { quantities: { 1: 2, 2: 1 }, freeSnackId: 1 })
+  assert.deepEqual(changeQuantity(changeQuantity(order, 1, -1), 1, -1).quantities, {})
+  assert.deepEqual(changeQuantity(order, 2, -1).quantities, { 1: 2 })
+  assert.equal(changeQuantity({ quantities: { 1: 10 } }, 1, 1).quantities[1], 10)
+  assert.equal(snackNames(snacks.slice(0, 2)), '2 x Popcorn, Popcorn (free)')
 })

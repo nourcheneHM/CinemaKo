@@ -5,6 +5,7 @@ import { Backdrop, Poster } from '../components/Artwork.jsx'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import { Button, ButtonLink } from '../components/Button.jsx'
 import DateStrip from '../components/DateStrip.jsx'
+import Reviews from '../components/Reviews.jsx'
 import Status, { Empty, Skeleton } from '../components/Status.jsx'
 import { TrailerButton } from '../components/Trailer.jsx'
 import { formatDate, formatDuration, formatTime, groupByDay, price } from '../format.js'
@@ -15,6 +16,7 @@ export default function Movie() {
   const { movieId } = useParams()
   const movie = useFetch(`/movies/${movieId}`)
   const showtimes = useFetch(`/movies/${movieId}/showtimes`)
+  const reviews = useFetch(`/movies/${movieId}/reviews`)
   const [chosenDay, setDay] = useState(null)
   if ([400, 404].includes(movie.error?.status)) return <NotFound what="film" />
   if (!movie.data) {
@@ -37,6 +39,9 @@ export default function Movie() {
           <div className="film-hero-text">
             <h1 className="display">{film.title}</h1>
             <p className="hero-meta">{film.genre}, {formatDuration(film.durationMinutes)}</p>
+            {reviews.data?.count > 0 && (
+              <p><a href="#reviews"><span className="gold" aria-hidden="true">★</span> {reviews.data.average.toFixed(1)} out of 5, {reviews.data.count === 1 ? '1 review' : `${reviews.data.count} reviews`}</a></p>
+            )}
             <p>{film.description}</p>
             <div className="actions">
               {days.length > 0 && (
@@ -78,6 +83,7 @@ export default function Movie() {
             </section>
           ))}
         </section>
+        <Reviews movieId={movieId} reviews={reviews} />
       </div>
     </>
   )

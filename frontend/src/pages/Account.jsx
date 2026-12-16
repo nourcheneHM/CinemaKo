@@ -10,7 +10,7 @@ import Field from '../components/Field.jsx'
 import LogoutButton from '../components/LogoutButton.jsx'
 import NewPassword from '../components/NewPassword.jsx'
 import PasswordInput from '../components/PasswordInput.jsx'
-import Status from '../components/Status.jsx'
+import Status, { Skeleton } from '../components/Status.jsx'
 import { useAction, useFetch } from '../hooks.js'
 import { toast } from '../toast.js'
 import { NotFound } from './Errors.jsx'
@@ -65,6 +65,7 @@ function Profile() {
   const { name, phone, language, email } = profile.data
   return (
     <>
+      <MemberCard name={name} />
       <Setting title="About you" about="Your name and phone are optional. You can empty them at any time.">
         <Form path="/me" method="PUT" button="Save profile" then={() => { toast('Your profile is saved.'); profile.reload() }}
           toBody={(body) => ({ ...body, name: body.name.trim() || null, phone: body.phone.trim() || null })}>
@@ -89,6 +90,28 @@ function Profile() {
         )}
       </Setting>
     </>
+  )
+}
+
+function MemberCard({ name }) {
+  const loyalty = useFetch('/me/loyalty')
+  if (!loyalty.data) return <Status of={loyalty}><Skeleton className="skeleton-card" /></Status>
+  const { memberNumber, points, freeSnackPoints } = loyalty.data
+  return (
+    <section className="member" aria-labelledby="member">
+      <div className="member-card">
+        <h2 id="member" className="display">Member card</h2>
+        <p className="member-points"><strong className="display">{points}</strong> {points === 1 ? 'point' : 'points'}</p>
+        <p>{name ?? 'CinemaKo member'}<br />No. {memberNumber}</p>
+      </div>
+      <div className="member-text">
+        <p>You get 1 point for every dinar you pay. {freeSnackPoints} points buy a free snack, which you choose while you book.</p>
+        <progress max={freeSnackPoints} value={Math.min(points, freeSnackPoints)} aria-label="Points towards a free snack" />
+        <p className="quiet" aria-live="polite">
+          {points >= freeSnackPoints ? 'You have enough for a free snack.' : `${freeSnackPoints - points} more to your next free snack.`}
+        </p>
+      </div>
+    </section>
   )
 }
 

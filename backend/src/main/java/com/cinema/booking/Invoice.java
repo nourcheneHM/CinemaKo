@@ -7,6 +7,7 @@ import java.util.List;
 
 import com.cinema.booking.BookingRepository.BookingRow;
 import com.cinema.booking.BookingRepository.SeatRow;
+import com.cinema.booking.BookingRepository.SnackRow;
 import com.cinema.mail.Formats;
 import org.openpdf.text.Document;
 import org.openpdf.text.Element;
@@ -36,7 +37,7 @@ final class Invoice {
 		return "CK-%d-%06d".formatted(booking.paidAt().atOffset(ZoneOffset.UTC).getYear(), booking.invoiceNumber());
 	}
 
-	static byte[] pdf(BookingRow booking, List<SeatRow> seats) {
+	static byte[] pdf(BookingRow booking, List<SeatRow> seats, List<SnackRow> snacks) {
 		var pdf = new ByteArrayOutputStream();
 		try (var document = new Document(PageSize.A4, 56, 56, 56, 56)) {
 			PdfWriter.getInstance(document, pdf);
@@ -54,22 +55,25 @@ final class Invoice {
 			showing.setSpacingBefore(16);
 			document.add(showing);
 
-			var lines = new PdfPTable(new float[] { 2, 3, 2 });
+			var lines = new PdfPTable(new float[] { 3, 3, 2 });
 			lines.setWidthPercentage(100);
 			lines.setSpacingBefore(16);
-			row(lines, BOLD, "Seat", "Type", "Price");
-			seats.forEach(seat -> row(lines, TEXT, seat.rowLabel() + seat.number(),
+			row(lines, BOLD, "Item", "Details", "Price");
+			seats.forEach(seat -> row(lines, TEXT, "Seat " + seat.rowLabel() + seat.number(),
 					seat.type().name().charAt(0) + seat.type().name().substring(1).toLowerCase(),
 					Formats.price(seat.price())));
+			snacks.forEach(snack -> row(lines, TEXT, snack.name(),
+					snack.points() > 0 ? "Paid with " + snack.points() + " points" : snack.quantity() + " x " + Formats.price(snack.price()),
+					Formats.price(snack.total())));
 			row(lines, BOLD, "Total paid", "", Formats.price(booking.total()));
 			document.add(lines);
 		}
 		return pdf.toByteArray();
 	}
 
-	private static void row(PdfPTable table, Font font, String seat, String type, String price) {
-		cell(table, font, seat, Element.ALIGN_LEFT);
-		cell(table, font, type, Element.ALIGN_LEFT);
+	private static void row(PdfPTable table, Font font, String item, String details, String price) {
+		cell(table, font, item, Element.ALIGN_LEFT);
+		cell(table, font, details, Element.ALIGN_LEFT);
 		cell(table, font, price, Element.ALIGN_RIGHT);
 	}
 

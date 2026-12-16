@@ -1,7 +1,9 @@
 package com.cinema.booking;
 
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.stream.Collectors;
 
 import com.cinema.booking.Booking.Status;
 import org.slf4j.Logger;
@@ -23,6 +25,10 @@ class PaymentService {
 	// The hold must outlast the session.
 	private static final Duration SESSION = Duration.ofMinutes(30).plusSeconds(30);
 	private static final Duration CHECKOUT_HOLD = Duration.ofMinutes(31);
+
+	// Read aloud and typed at the snack bar, so without letters and digits that look alike
+	private static final String CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+	private static final SecureRandom RANDOM = new SecureRandom();
 
 	private final BookingRepository bookings;
 	private final StripeGateway stripe;
@@ -54,7 +60,7 @@ class PaymentService {
 			return url;
 		}
 		var session = stripe.createSession(bookingId, bookings.findRow(bookingId).movieTitle(),
-				bookings.findSeats(bookingId), now.plus(SESSION));
+				bookings.findSeats(bookingId), bookings.findSnacks(bookingId), now.plus(SESSION));
 		booking.startCheckout(session.id(), now.plus(CHECKOUT_HOLD));
 		return session.url();
 	}
@@ -69,7 +75,7 @@ class PaymentService {
 		switch (booking.getStatus()) {
 			case HELD -> {
 				bookings.lockInvoiceNumbers();
-				booking.pay(bookings.nextInvoiceNumber(), Instant.now());
+				booking.pay(bookings.nextInvoiceNumber(), Instant.now(), pickupCode());
 				publish(bookingId, BookingEvent.Type.PAID);
 			}
 			case CANCELLED -> {
@@ -80,6 +86,12 @@ class PaymentService {
 			}
 			case PAID, REFUNDED -> log.info("Booking {} was already handled", bookingId);
 		}
+	}
+
+	/** If it ever already exists, the webhook fails and Stripe's retry gets another one. */
+	private static String pickupCode() {
+		return RANDOM.ints(6, 0, CODE_LETTERS.length()).mapToObj(i -> CODE_LETTERS.substring(i, i + 1))
+			.collect(Collectors.joining());
 	}
 
 	/** A declined card. The customer can try again on the same page, so only the first one is reported to them. */

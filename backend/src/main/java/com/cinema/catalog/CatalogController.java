@@ -23,14 +23,16 @@ class CatalogController {
 	private final ShowtimeRepository showtimes;
 	private final EventRepository events;
 	private final HallRepository halls;
+	private final SnackRepository snacks;
 
 	CatalogController(MovieRepository movies, MovieImageRepository images, ShowtimeRepository showtimes,
-			EventRepository events, HallRepository halls) {
+			EventRepository events, HallRepository halls, SnackRepository snacks) {
 		this.movies = movies;
 		this.images = images;
 		this.showtimes = showtimes;
 		this.events = events;
 		this.halls = halls;
+		this.snacks = snacks;
 	}
 
 	@GetMapping("/movies")
@@ -65,6 +67,12 @@ class CatalogController {
 	@GetMapping("/halls")
 	List<HallDto> halls() {
 		return halls.findAllDtos();
+	}
+
+	/** What can be ordered now: snacks first, then combos. */
+	@GetMapping("/snacks")
+	List<SnackDto> snacks() {
+		return snacks.findByAvailableTrueOrderByKindDescName().stream().map(Snack::toDto).toList();
 	}
 
 	@GetMapping("/events")

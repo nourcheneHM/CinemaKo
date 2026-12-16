@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
 
-const STEPS = ['Showtime', 'Seats', 'Payment', 'Ticket']
+const STEPS = ['Showtime', 'Seats', 'Snacks', 'Payment', 'Ticket']
 
-/** Where you are in the booking. current is 0 to 3; links[i] is where a finished step can be changed. */
+/** Where you are in the booking. current is 0 to 4; links[i] is where a finished step can be changed. */
 export default function Stepper({ current, links = [] }) {
   return (
     <nav aria-label="Booking steps" className="stepper">
