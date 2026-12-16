@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { MIN_PASSWORD, strength, STRENGTH_NAMES } from '../password.js'
-import Field from './Field.jsx'
+import PasswordInput from './PasswordInput.jsx'
 
 /** A field for a new password with a strength meter, and with confirm a second one that must match. */
 export default function NewPassword({ label = 'New password', name = 'newPassword', confirm = true }) {
@@ -9,7 +9,7 @@ export default function NewPassword({ label = 'New password', name = 'newPasswor
   return (
     <>
       <div className="new-password">
-        <Field label={label} name={name} type="password" autoComplete="new-password" minLength={MIN_PASSWORD} maxLength={72} required
+        <PasswordInput label={label} name={name} autoComplete="new-password" minLength={MIN_PASSWORD}
           hint={`At least ${MIN_PASSWORD} characters. A few unrelated words work well.`} onChange={(event) => setPassword(event.target.value)} />
         <div className="strength" data-score={score}>
           <div aria-hidden="true">{[1, 2, 3, 4].map((step) => <span key={step} className={step <= score ? 'is-on' : ''} />)}</div>
@@ -17,7 +17,7 @@ export default function NewPassword({ label = 'New password', name = 'newPasswor
         </div>
       </div>
       {confirm && (
-        <Field label={`Repeat the ${label.toLowerCase()}`} name="confirmPassword" type="password" autoComplete="new-password" maxLength={72} required
+        <PasswordInput label={`Repeat the ${label.toLowerCase()}`} name="confirmPassword" autoComplete="new-password"
           onInput={(event) => event.target.setCustomValidity(event.target.value === password ? '' : 'The two passwords aren’t the same')} />
       )}
     </>

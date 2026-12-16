@@ -7,7 +7,7 @@ import java.util.List;
  * fields, so the two can't drift apart.
  */
 public record Email(String to, String subject, String heading, List<String> paragraphs, List<Detail> details,
-		Link link, byte[] qrPng, Attachment attachment) {
+		Link link, byte[] qrPng, List<Attachment> attachments) {
 
 	public record Detail(String label, String value) {
 	}
@@ -15,11 +15,11 @@ public record Email(String to, String subject, String heading, List<String> para
 	public record Link(String label, String url) {
 	}
 
-	public record Attachment(String filename, byte[] pdf) {
+	public record Attachment(String filename, String type, byte[] content) {
 	}
 
 	public Email(String to, String subject, String heading, List<String> paragraphs, List<Detail> details, Link link) {
-		this(to, subject, heading, paragraphs, details, link, null, null);
+		this(to, subject, heading, paragraphs, details, link, null, List.of());
 	}
 
 	String text() {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { formatCountdown, formatDuration, matchesTitle, price, stillUrl, toLocalInput, youtubeId } from './format.js'
 import { strength } from './password.js'
-import { curve, facing, seatState, toggleSeat } from './seats.js'
+import { bestAvailable, curve, facing, seatState, toggleSeat } from './seats.js'
 import { arrange } from './table.js'
 
 test('prices are shown in dinars with three decimals', () => {
@@ -34,6 +34,36 @@ test('couple seats are selected and removed as a pair', () => {
   assert.deepEqual(toggleSeat([1], left), [1, 2, 3])
   assert.deepEqual(toggleSeat([1, 2, 3], right), [1])
   assert.deepEqual(toggleSeat([1], single), [])
+})
+
+/** Rows of seats as text, the first one nearest the screen: . free, x taken, w wheelchair, cc a couple seat, space an aisle. */
+function hall(...rows) {
+  const seats = rows.flatMap((row, z) => [...row].flatMap((mark, x) => (mark === ' ' ? [] : [{
+    id: z * 100 + x + 1, rowLabel: 'ABCDE'[z], number: x + 1, x: x * 0.6, z: z * 1.2, status: mark === 'x' ? 'BOOKED' : 'FREE',
+    type: { w: 'WHEELCHAIR', c: 'COUPLE' }[mark] ?? 'STANDARD', pairId: null,
+  }])))
+  seats.filter((seat) => seat.type === 'COUPLE').forEach((seat, i, couples) => { seat.pairId = couples[i ^ 1].id })
+  return seats
+}
+const best = (rows, count) => bestAvailable(hall(...rows), count)?.map((seat) => `${seat.rowLabel}${seat.number}`)
+
+test('best available: the free neighbours closest to the middle of the hall', () => {
+  assert.deepEqual(best(['.....', '.....', '.....'], 1), ['B3'])
+  assert.deepEqual(best(['.....', '.....', '.....'], 3), ['B2', 'B3', 'B4'])
+  assert.deepEqual(best(['.....', '..x..', 'x....'], 3), ['A2', 'A3', 'A4']) // B has only two on each side
+  assert.deepEqual(best(['.....', 'xxxxx', 'xxxx.'], 5), ['A1', 'A2', 'A3', 'A4', 'A5'])
+  assert.equal(best(['..x..', '.x.x.'], 3), undefined)
+  assert.equal(best(['...'], 4), undefined)
+})
+
+test('best available: not across an aisle, half a couple seat or a wheelchair space', () => {
+  assert.deepEqual(best(['.. ...'], 3), ['A4', 'A5', 'A6'])
+  assert.equal(best(['.. ..'], 3), undefined)
+  assert.equal(best(['cccc'], 1), undefined)
+  assert.deepEqual(best(['cccccc'], 2), ['A3', 'A4'])
+  assert.equal(best(['cccc'], 3), undefined)
+  assert.deepEqual(best(['.cc.'], 4), ['A1', 'A2', 'A3', 'A4'])
+  assert.equal(best(['.w.'], 2), undefined)
 })
 
 test('rows bend towards the screen evenly and seats turn to the middle', () => {

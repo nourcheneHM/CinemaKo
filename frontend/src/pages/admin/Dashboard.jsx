@@ -1,10 +1,9 @@
 import { Link } from 'react-router'
 import Status, { Empty, Skeleton } from '../../components/Status.jsx'
 import { ButtonLink } from '../../components/Button.jsx'
-import { formatTime, price } from '../../format.js'
+import { formatTime, percent, price } from '../../format.js'
 import { useFetch } from '../../hooks.js'
 
-const percent = (sold, capacity) => (capacity ? Math.round((sold / capacity) * 100) : 0)
 const sum = (showings, key) => showings.reduce((total, showing) => total + showing[key], 0)
 
 export default function Dashboard() {

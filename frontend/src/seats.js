@@ -2,6 +2,9 @@ export const MAX_SEATS = 10
 
 export const TYPE_NAMES = { STANDARD: 'Standard', VIP: 'VIP', COUPLE: 'Couple', WHEELCHAIR: 'Wheelchair space' }
 
+/** Metres between neighbouring seats in the database. */
+export const SEAT_SPACING = 0.6
+
 // Rows bend towards the screen at the sides. The database has them straight, so both views add the same curve.
 const CURVE = 0.035
 /** How much closer to the screen a seat is than the middle of its row, in metres. */
@@ -17,6 +20,30 @@ export function toggleSeat(selectedIds, seat) {
   return selectedIds.includes(seat.id)
     ? selectedIds.filter((id) => !ids.includes(id))
     : [...selectedIds, ...ids]
+}
+
+/**
+ * The count free seats next to each other that are closest to the middle of the hall, or null. Never across an aisle,
+ * half of a couple seat, or a wheelchair space: whoever needs one chooses it.
+ */
+export function bestAvailable(seats, count) {
+  const middle = (values) => (Math.min(...values) + Math.max(...values)) / 2
+  const x = middle(seats.map((seat) => seat.x))
+  const z = middle(seats.map((seat) => seat.z))
+  let best = null
+  let shortest = Infinity
+  for (const row of Map.groupBy(seats, (seat) => seat.rowLabel).values()) {
+    const inOrder = row.toSorted((a, b) => a.x - b.x)
+    for (let start = 0; start + count <= inOrder.length; start++) {
+      const group = inOrder.slice(start, start + count)
+      const distance = Math.hypot((group[0].x + group.at(-1).x) / 2 - x, group[0].z - z)
+      const fits = group.every((seat, i) => seat.status === 'FREE' && seat.type !== 'WHEELCHAIR'
+        && (!seat.pairId || group.some((other) => other.id === seat.pairId))
+        && (i === 0 || seat.x - group[i - 1].x < SEAT_SPACING * 1.5))
+      if (fits && distance < shortest) [best, shortest] = [group, distance]
+    }
+  }
+  return best
 }
 
 /** How a seat looks: mine, selected, HELD, BOOKED or FREE. */

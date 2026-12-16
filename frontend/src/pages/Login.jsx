@@ -4,6 +4,7 @@ import { Poster } from '../components/Artwork.jsx'
 import { Button } from '../components/Button.jsx'
 import Field from '../components/Field.jsx'
 import NewPassword from '../components/NewPassword.jsx'
+import PasswordInput from '../components/PasswordInput.jsx'
 import { useAction, useFetch, useUser } from '../hooks.js'
 import { toast } from '../toast.js'
 
@@ -35,7 +36,7 @@ export default function Login({ isNew = false }) {
       <form onSubmit={(event) => { event.preventDefault(); submit.run(new FormData(event.target)) }}>
         <Field label="Email" name="email" type="email" autoComplete="email" maxLength={254} required />
         {isNew ? <NewPassword label="Password" name="password" confirm={false} />
-          : <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={72} required />}
+          : <PasswordInput label="Password" name="password" autoComplete="current-password" />}
         {submit.error && <p className="notice error" role="alert">{submit.error}</p>}
         <Button type="submit" className="primary" disabled={submit.busy}>{isNew ? 'Create account' : 'Log in'}</Button>
       </form>

@@ -21,6 +21,9 @@ export function formatDuration(minutes) {
 export const formatCountdown = (seconds) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
+/** A whole number. */
+export const percent = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0)
+
 const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 /** Whether a film's title contains the words, ignoring capitals and accents. */
 export const matchesTitle = (film, query) => plain(query).split(/\s+/).every((word) => plain(film.title).includes(word))

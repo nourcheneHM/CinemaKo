@@ -30,6 +30,20 @@ export function useFetch(path, pollMs) {
   return { data: current.data, error: current.error, reload }
 }
 
+/** A file that needs the login header, so it can't be a plain link: url is a blob URL once it is loaded. */
+export function useFile(path) {
+  const file = useFetch(path)
+  const [url, setUrl] = useState(null)
+  useEffect(() => {
+    if (!file.data) return
+    const next = URL.createObjectURL(file.data)
+    // oxlint-disable-next-line react/set-state-in-effect -- the URL must be created and revoked together
+    setUrl(next)
+    return () => URL.revokeObjectURL(next)
+  }, [file.data])
+  return { ...file, url }
+}
+
 /** Every film with its upcoming showtimes: nowShowing (the one that plays next first) and comingSoon. */
 export function useProgramme(wanted = true) {
   const movies = useFetch(wanted ? '/movies' : null)

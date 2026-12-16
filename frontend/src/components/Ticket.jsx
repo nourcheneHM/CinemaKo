@@ -1,20 +1,11 @@
-import { useEffect, useState } from 'react'
 import { formatDay, formatTime } from '../format.js'
-import { useFetch } from '../hooks.js'
+import { useFile } from '../hooks.js'
+import Icon from './Icon.jsx'
 import Status from './Status.jsx'
 
-/** The QR needs the login header, so it is fetched and shown from a blob URL. */
 export default function Ticket({ booking }) {
-  const image = useFetch(`/bookings/${booking.id}/ticket`)
-  const [url, setUrl] = useState(null)
-
-  useEffect(() => {
-    if (!image.data) return
-    const next = URL.createObjectURL(image.data)
-    // oxlint-disable-next-line react/set-state-in-effect -- the URL must be created and revoked together
-    setUrl(next)
-    return () => URL.revokeObjectURL(next)
-  }, [image.data])
+  const image = useFile(`/bookings/${booking.id}/ticket`)
+  const calendar = useFile(`/bookings/${booking.id}/calendar`)
 
   const seats = booking.seats.map((seat) => seat.label).join(', ')
   return (
@@ -28,11 +19,13 @@ export default function Ticket({ booking }) {
           <div><dt>{booking.seats.length === 1 ? 'Seat' : 'Seats'}</dt><dd>{seats}</dd></div>
         </dl>
         <p>One code for everyone on this booking. Arrive together and show it once at the door.</p>
+        {calendar.url && <a className="button" href={calendar.url} download={`cinemako-${booking.id}.ics`}><Icon name="calendar" /> Add to calendar</a>}
+        <Status of={calendar} loading="Preparing the calendar file…">{null}</Status>
       </div>
       <div className="ticket-code">
         <Status of={image} loading="Loading your code…" />
-        {url && <img src={url} width="240" height="240" alt="Ticket QR code" />}
-        {url && <a href={url} download={`cinemako-ticket-${booking.id}.png`}>Save the code</a>}
+        {image.url && <img src={image.url} width="240" height="240" alt="Ticket QR code" />}
+        {image.url && <a href={image.url} download={`cinemako-ticket-${booking.id}.png`}>Save the code</a>}
       </div>
     </section>
   )

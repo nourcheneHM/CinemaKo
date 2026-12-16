@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { price } from '../format.js'
-import { curve, facing, seatLabel, seatState, TYPE_NAMES } from '../seats.js'
+import { curve, facing, SEAT_SPACING, seatLabel, seatState, TYPE_NAMES } from '../seats.js'
 import { Backdrop } from './Artwork.jsx'
 import { Button } from './Button.jsx'
 import SeatIcon from './SeatIcon.jsx'
 
-const SEAT_SPACING = 0.6 // metres between neighbouring seats in the database
 const ROW_PITCH = 1.28 // in seat widths
 const SCREEN_SPACE = 0.23 // height kept for the screen, as a share of the map's width
 const MAX_ZOOM = 3
@@ -114,7 +113,8 @@ function useZoom(seatsAcross) {
     requestAnimationFrame(() => element.scrollTo(left, top))
   }
 
-  useEffect(() => {
+  // Layout: the new zoom has to be drawn before the box can scroll to its middle
+  useLayoutEffect(() => {
     const element = box.current
     // On a phone the seats would be too small to tap, so start closer, in the middle
     const start = Math.max(1, MIN_SEAT / (element.clientWidth / seatsAcross))

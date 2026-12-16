@@ -20,7 +20,7 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 
 	record BookingRow(Long id, String email, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt, Booking.Status status,
 			BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, Long invoiceNumber,
-			Instant paidAt) {
+			Instant paidAt, int durationMinutes) {
 	}
 
 	record SeatRow(Long bookingId, String rowLabel, int number, SeatType type, BigDecimal price) {
@@ -30,13 +30,18 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 	record Sales(BigDecimal total, Long bookings) {
 	}
 
-	record Showing(Long showtimeId, String movieTitle, String hallName, Instant startsAt, Long soldSeats, Long capacity) {
+	/** soldSeats and revenue count paid bookings only. */
+	record Showing(Long showtimeId, Long movieId, String movieTitle, String hallName, Instant startsAt, Long soldSeats,
+			Long capacity, BigDecimal revenue) {
+	}
+
+	record SeatSales(Long seatId, String hallName, String rowLabel, int number, SeatType type, double x, Long sold) {
 	}
 
 	String SELECT_ROW = """
 			select new com.cinema.booking.BookingRepository$BookingRow(
 			    b.id, u.email, m.id, st.id, m.title, h.name, st.startsAt, b.status, b.total, b.holdExpiresAt, b.ticketUsedAt,
-			    b.invoiceNumber, b.paidAt)
+			    b.invoiceNumber, b.paidAt, m.durationMinutes)
 			from Booking b join User u on u.id = b.userId join Showtime st on st.id = b.showtimeId
 			join Movie m on m.id = st.movieId join Hall h on h.id = st.hallId
 			""";
@@ -66,13 +71,23 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 	Sales findSales(Instant from, Instant to);
 
 	@Query("""
-			select new com.cinema.booking.BookingRepository$Showing(st.id, m.title, h.name, st.startsAt,
+			select new com.cinema.booking.BookingRepository$Showing(st.id, m.id, m.title, h.name, st.startsAt,
 			    (select count(bs) from Booking b join b.seats bs where b.showtimeId = st.id and b.status = PAID),
-			    (select count(s) from Seat s where s.hallId = h.id))
+			    (select count(s) from Seat s where s.hallId = h.id),
+			    (select coalesce(sum(b.total), 0bd) from Booking b where b.showtimeId = st.id and b.status = PAID))
 			from Showtime st join Movie m on m.id = st.movieId join Hall h on h.id = st.hallId
 			where st.startsAt >= :from and st.startsAt < :to order by st.startsAt, h.name
 			""")
 	List<Showing> findShowings(Instant from, Instant to);
+
+	/** Every seat with how often it was sold for showings in this period, row by row from the screen. */
+	@Query("""
+			select new com.cinema.booking.BookingRepository$SeatSales(s.id, h.name, s.rowLabel, s.number, s.type, s.x,
+			    (select count(bs) from Booking b join b.seats bs join Showtime st on st.id = b.showtimeId
+			     where bs.seatId = s.id and b.status = PAID and st.startsAt >= :from and st.startsAt < :to))
+			from Seat s join Hall h on h.id = s.hallId order by s.z, s.x
+			""")
+	List<SeatSales> findSeatSales(Instant from, Instant to);
 
 	@Query(SELECT_ROW + "where b.id = :id")
 	BookingRow findRow(Long id);

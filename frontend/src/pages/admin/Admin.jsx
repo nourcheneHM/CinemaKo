@@ -9,11 +9,13 @@ import { Empty } from '../../components/Status.jsx'
 import { useUser } from '../../hooks.js'
 import { toast } from '../../toast.js'
 import { ErrorBoundary } from '../Errors.jsx'
+import Analytics from './Analytics.jsx'
 import Dashboard from './Dashboard.jsx'
 import { Bookings, Events, Movies, Requests, Showtimes, Tickets } from './Sections.jsx'
 
 const SECTIONS = {
   dashboard: ['Dashboard', 'dashboard', Dashboard],
+  analytics: ['Analytics', 'chart', Analytics],
   movies: ['Movies', 'film', Movies],
   showtimes: ['Showtimes', 'clock', Showtimes],
   events: ['Events', 'calendar', Events],

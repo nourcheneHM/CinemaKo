@@ -81,13 +81,23 @@ class BookingController {
 
 	@GetMapping(path = "/bookings/{id}/ticket", produces = MediaType.IMAGE_PNG_VALUE)
 	byte[] ticket(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+		requireOwnPaid(id, jwt);
+		return tokens.qrPng(id);
+	}
+
+	@GetMapping(path = "/bookings/{id}/calendar", produces = CalendarFile.TYPE)
+	byte[] calendar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+		requireOwnPaid(id, jwt);
+		return CalendarFile.of(bookings.findRow(id), bookings.findSeats(id));
+	}
+
+	private void requireOwnPaid(Long id, Jwt jwt) {
 		var booking = bookings.findById(id)
 			.filter(found -> found.getUserId().equals(Long.valueOf(jwt.getSubject())))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		if (booking.getStatus() != Booking.Status.PAID) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking isn't paid");
 		}
-		return tokens.qrPng(id);
 	}
 
 	@PostMapping("/admin/tickets/verify")

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { formatDay, formatDuration, formatTime } from '../format.js'
 import { Backdrop } from './Artwork.jsx'
 import { Button, ButtonLink } from './Button.jsx'
@@ -22,7 +22,7 @@ export default function Hero({ films }) {
         <motion.div key={film.id} className="hero-picture"
           initial={{ opacity: 0, scale: 1.06 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }}>
           <Backdrop movie={film} />
-          {!still && !paused && <DelayedPreview film={film} />}
+          {!paused && <TrailerPreview movie={film} delay={1500} />}
         </motion.div>
       </AnimatePresence>
 
@@ -64,15 +64,4 @@ export default function Hero({ films }) {
       </div>
     </section>
   )
-}
-
-/** Only on large screens, to save phones the data, and not for people who skip straight past. */
-function DelayedPreview({ film }) {
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    if (!window.matchMedia('(min-width: 60rem)').matches || navigator.connection?.saveData) return
-    const timer = setTimeout(() => setReady(true), 1500)
-    return () => clearTimeout(timer)
-  }, [])
-  return ready && <TrailerPreview movie={film} />
 }

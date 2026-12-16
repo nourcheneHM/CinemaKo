@@ -14,7 +14,7 @@ import { price } from '../format.js'
 import { useAction, useFetch, useSecondsLeft, useUser } from '../hooks.js'
 import { toast } from '../toast.js'
 import { NotFound } from './Errors.jsx'
-import { isWeakDevice, MAX_SEATS, seatLabel, toggleSeat, TYPE_NAMES } from '../seats.js'
+import { bestAvailable, isWeakDevice, MAX_SEATS, seatLabel, toggleSeat, TYPE_NAMES } from '../seats.js'
 
 // three.js is large, so it only loads when someone opens the 3D view
 const Hall3D = lazy(() => import('../components/Hall3D.jsx'))
@@ -36,6 +36,7 @@ export default function Seats() {
   const [tooSlow, setTooSlow] = useState(false)
   const [force3D, setForce3D] = useState(false)
   const [limitReached, setLimitReached] = useState(false)
+  const [bestNote, setBestNote] = useState(null)
   const stage = useRef(null)
 
   const lastHold = bookings.data?.find((b) => b.status === 'HELD' && b.showtimeId === Number(showtimeId))
@@ -84,8 +85,22 @@ export default function Seats() {
 
   function toggle(seat) {
     const next = toggleSeat(chosen.map((s) => s.id), seat)
+    setBestNote(null)
     setLimitReached(next.length > MAX_SEATS)
     if (next.length <= MAX_SEATS) setSelectedIds(next)
+  }
+
+  function chooseBest(count) {
+    const best = bestAvailable(seats, count)
+    setLimitReached(false)
+    if (best) {
+      setSelectedIds(best.map((seat) => seat.id))
+      // On a phone only part of the map is visible
+      stage.current.querySelector(`[data-seat="${best[Math.floor(count / 2)].id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    }
+    setBestNote(best ? `We chose ${best.map(seatLabel).join(', ')}.`
+      : count === 1 ? 'No single seat is left. You can still pick a couple seat or a wheelchair space.'
+        : `There aren’t ${count} free seats next to each other. Try fewer, or pick them yourself.`)
   }
 
   function open3D(seatId) {
@@ -133,6 +148,15 @@ export default function Seats() {
       </header>
 
       <div className="booking-main" ref={stage}>
+        {!hold && (
+          <form className="best" onSubmit={(event) => { event.preventDefault(); chooseBest(Number(event.target.count.value)) }}>
+            <label>Seats together
+              <select name="count" defaultValue="2">{Array.from({ length: MAX_SEATS }, (_, i) => <option key={i}>{i + 1}</option>)}</select>
+            </label>
+            <Button type="submit" disabled={holdSeats.busy}>Best available</Button>
+            <p role="status">{bestNote}</p>
+          </form>
+        )}
         {in3D ? (
           <>
             <Suspense fallback={<div className="hall-3d skeleton" role="status">Building the hall…</div>}>

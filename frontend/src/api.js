@@ -31,7 +31,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Returns parsed JSON, a Blob for images, or null when there is no body. Throws ApiError with a readable message. */
+/** Returns parsed JSON, a Blob for images and calendar files, or null when there is no body. Throws ApiError with a readable message. */
 export async function api(path, { method = 'GET', body } = {}) {
   // An ended login must not stop someone from logging in again
   const sentToken = path.startsWith('/auth/') ? null : token
@@ -48,7 +48,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 
   if (response.ok) {
     const type = response.headers.get('Content-Type') ?? ''
-    if (type.startsWith('image/')) return response.blob()
+    if (type.startsWith('image/') || type.startsWith('text/calendar')) return response.blob()
     return type.includes('json') ? response.json() : null
   }
 

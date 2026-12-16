@@ -49,9 +49,8 @@ public class Mailer {
 		if (email.qrPng() != null) {
 			helper.addInline("qr", new ByteArrayResource(email.qrPng()), "image/png");
 		}
-		if (email.attachment() != null) {
-			helper.addAttachment(email.attachment().filename(), new ByteArrayResource(email.attachment().pdf()),
-					"application/pdf");
+		for (var attachment : email.attachments()) {
+			helper.addAttachment(attachment.filename(), new ByteArrayResource(attachment.content()), attachment.type());
 		}
 		sender.send(message);
 	}

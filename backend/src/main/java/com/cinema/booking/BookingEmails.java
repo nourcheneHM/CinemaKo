@@ -63,11 +63,12 @@ class BookingEmails {
 					null);
 			case PAID -> {
 				var confirmed = email(booking, seats, "Your booking is confirmed",
-						"Show this QR code at the entrance. It covers all your seats. Your invoice is attached.",
+						"Show this QR code at the entrance. It covers all your seats. Your invoice is attached, and a calendar file that adds the film to your calendar.",
 						new Link("See your bookings", frontendUrl + "/bookings"));
 				yield new Email(confirmed.to(), confirmed.subject(), confirmed.heading(), confirmed.paragraphs(),
 						confirmed.details(), confirmed.link(), tokens.qrPng(booking.id()),
-						new Attachment(Invoice.number(booking) + ".pdf", Invoice.pdf(booking, seats)));
+						List.of(new Attachment(Invoice.number(booking) + ".pdf", "application/pdf", Invoice.pdf(booking, seats)),
+								new Attachment(CalendarFile.filename(booking), CalendarFile.TYPE, CalendarFile.of(booking, seats))));
 			}
 		});
 	}

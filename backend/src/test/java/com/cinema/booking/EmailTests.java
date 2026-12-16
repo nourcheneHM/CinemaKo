@@ -1,5 +1,6 @@
 package com.cinema.booking;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -83,7 +84,9 @@ class EmailTests extends BookingTestBase {
 
 		long number = invoiceNumber(booking);
 		String name = "CK-%d-%06d".formatted(Instant.now().atZone(ZoneOffset.UTC).getYear(), number);
-		assertThat(confirmed.attachments()).containsOnlyKeys(name + ".pdf");
+		assertThat(confirmed.attachments()).containsOnlyKeys(name + ".pdf", "cinemako-" + booking + ".ics");
+		assertThat(new String(confirmed.attachments().get("cinemako-" + booking + ".ics"), StandardCharsets.UTF_8))
+			.contains("SUMMARY:hold-test", "Seats: A1\\, A2");
 		String invoice = pdfText(confirmed.attachments().get(name + ".pdf"));
 		assertThat(invoice).contains(name, ALICE, "hold-test", "A1", "Vip", "10,010 DT", "15,020 DT", "25,030 DT");
 		mail.assertCount(1, ALICE, CONFIRMED, ref());
