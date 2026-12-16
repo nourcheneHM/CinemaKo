@@ -8,6 +8,10 @@ Built with Java 25 and Spring Boot 4.1, React with Vite and React Three Fiber, a
 
 ![A 20-second tour: trailers, the view from a seat, the 3D hall, a foil ticket, the calendar, Arabic, a phone and the analytics](demo/cinemako.gif)
 
+
+https://github.com/user-attachments/assets/abed7ab0-95bf-4dda-a019-e129a8a3f731
+
+
 ## Features
 
 **Booking**
