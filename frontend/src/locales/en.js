@@ -21,5 +21,6 @@ export default {
   "There aren’t {{count}} free seats next to each other. Try fewer, or pick them yourself._one": "There isn’t {{count}} free seat next to each other. Try fewer, or pick them yourself.",
   "{{count}} seats chosen_one": "{{count}} seat chosen",
   "You can choose up to {{count}} seats._one": "You can choose up to {{count}} seat.",
-  "You have {{count}} points. A free snack takes {{cost}}._one": "You have {{count}} point. A free snack takes {{cost}}."
+  "You have {{count}} points. A free snack takes {{cost}}._one": "You have {{count}} point. A free snack takes {{cost}}.",
+  "{{count}} people viewing this showing_one": "{{count}} person viewing this showing"
 }

@@ -5,7 +5,7 @@ import { toLocalInput } from '../format.js'
 import { useAction, useFetch } from '../hooks.js'
 import { Button } from './Button.jsx'
 import Field from './Field.jsx'
-import Status from './Status.jsx'
+import Status, { Empty } from './Status.jsx'
 import { comma } from '../i18n.js'
 
 export default function HireForm({ onSent }) {
@@ -26,6 +26,7 @@ export default function HireForm({ onSent }) {
   })
 
   if (!halls.data) return <Status of={halls} />
+  if (!halls.data.length) return <Empty icon="hall" title={t('No hall can be hired right now')}>{t('Call or write to us, and we’ll see what is possible.')}</Empty>
   return (
     <form onSubmit={(event) => { event.preventDefault(); submit.run(new FormData(event.target)) }}>
       <Field label={t('Hall')} name="hallId" type="select" required

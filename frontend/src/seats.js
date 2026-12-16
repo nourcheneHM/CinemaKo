@@ -55,6 +55,14 @@ export function seatState(seat, selectedIds, mineLabels) {
   return selectedIds.includes(seat.id) ? 'selected' : 'FREE'
 }
 
+/** The seats with the newest statuses from the live connection: {held: [id], booked: [id]}. Without it, as they are. */
+export function withLive(seats, live) {
+  if (!seats || !live) return seats
+  const held = new Set(live.held)
+  const booked = new Set(live.booked)
+  return seats.map((seat) => ({ ...seat, status: booked.has(seat.id) ? 'BOOKED' : held.has(seat.id) ? 'HELD' : 'FREE' }))
+}
+
 /** Whether to skip the 3D hall: no graphics card, or a very small device. Hall3D measures the rest. */
 export function isWeakDevice() {
   if (navigator.hardwareConcurrency <= 2 || navigator.deviceMemory <= 2) return true

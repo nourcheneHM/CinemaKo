@@ -5,9 +5,11 @@ import { snackNames } from '../snacks.js'
 import Icon from './Icon.jsx'
 import Status from './Status.jsx'
 
+/** A saved ticket (offline.js) brings its code as booking.qr, and loads nothing. */
 export default function Ticket({ booking }) {
-  const image = useFile(`/bookings/${booking.id}/ticket`)
-  const calendar = useFile(`/bookings/${booking.id}/calendar`)
+  const image = useFile(booking.qr ? null : `/bookings/${booking.id}/ticket`)
+  const calendar = useFile(booking.qr ? null : `/bookings/${booking.id}/calendar`)
+  const code = booking.qr ?? image.url
 
   const seats = booking.seats.map((seat) => seat.label).join(', ')
   return (
@@ -28,12 +30,12 @@ export default function Ticket({ booking }) {
           </p>
         )}
         {calendar.url && <a className="button" href={calendar.url} download={`cinemako-${booking.id}.ics`}><Icon name="calendar" /> {t('Add to calendar')}</a>}
-        <Status of={calendar} loading={t('Preparing the calendar file…')}>{null}</Status>
+        {!booking.qr && <Status of={calendar} loading={t('Preparing the calendar file…')}>{null}</Status>}
       </div>
       <div className="ticket-code">
-        <Status of={image} loading={t('Loading your code…')} />
-        {image.url && <img src={image.url} width="240" height="240" alt={t('Ticket QR code')} />}
-        {image.url && <a href={image.url} download={`cinemako-ticket-${booking.id}.png`}>{t('Save the code')}</a>}
+        {!code && <Status of={image} loading={t('Loading your code…')} />}
+        {code && <img src={code} width="240" height="240" alt={t('Ticket QR code')} />}
+        {code && <a href={code} download={`cinemako-ticket-${booking.id}.png`}>{t('Save the code')}</a>}
       </div>
     </section>
   )

@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { useState } from 'react'
+import { useState, ViewTransition } from 'react'
 import { Link } from 'react-router'
 import { formatDuration, formatTime } from '../format.js'
 import { comma, stored } from '../i18n.js'
@@ -13,10 +13,11 @@ export default function FilmCard({ film, showtimes = [], note }) {
   return (
     <motion.li className="film-card" layout="position" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
       <motion.div className="film-card-top" whileHover="up" whileTap={{ scale: 0.98 }}>
-        <Link to={`/movies/${film.id}`} className="film-card-link"
+        <Link to={`/movies/${film.id}`} state={{ film }} className="film-card-link"
           onPointerEnter={(event) => setHovered(event.pointerType === 'mouse')} onPointerLeave={() => setHovered(false)}>
           <motion.div className="film-card-poster" variants={{ up: { y: -8 } }} transition={{ type: 'spring', stiffness: 320, damping: 22 }}>
-            <Poster movie={film} />
+            {/* Grows into the poster of the film's page */}
+            <ViewTransition name={`film-${film.id}`} share="film" default="none"><Poster movie={film} /></ViewTransition>
             {hovered && <TrailerPreview movie={film} delay={600} />}
           </motion.div>
           <h3>{film.title}</h3>

@@ -46,7 +46,7 @@ class AuthController {
 			@NotBlank @Size(max = 72) String confirmPassword) {
 	}
 
-	record ConfirmEmailRequest(@NotBlank @Size(max = 100) String token) {
+	record LinkRequest(@NotBlank @Size(max = 100) String token) {
 	}
 
 	record TokenResponse(String token) {
@@ -58,12 +58,11 @@ class AuthController {
 	private final AuthRateLimiter rateLimiter;
 	private final PasswordRules passwordRules;
 	private final AccountService accounts;
-	private final AccountEmails emails;
 	private final ApplicationEventPublisher events;
 	private final String dummyHash;
 
 	AuthController(UserRepository users, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
-			AuthRateLimiter rateLimiter, PasswordRules passwordRules, AccountService accounts, AccountEmails emails,
+			AuthRateLimiter rateLimiter, PasswordRules passwordRules, AccountService accounts,
 			ApplicationEventPublisher events) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
@@ -71,7 +70,6 @@ class AuthController {
 		this.rateLimiter = rateLimiter;
 		this.passwordRules = passwordRules;
 		this.accounts = accounts;
-		this.emails = emails;
 		this.events = events;
 		this.dummyHash = passwordEncoder.encode("no such user");
 	}
@@ -89,14 +87,17 @@ class AuthController {
 		catch (DataIntegrityViolationException e) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
 		}
-		emails.welcome(user);
+		accounts.sendVerification(user.getId());
 		return issueToken(user);
 	}
 
 	@PostMapping("/login")
 	TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
 		limitRate("login", http);
-		var user = users.findByEmail(normalize(request.email())).orElse(null);
+		String email = normalize(request.email());
+		// Also per account, against guessing one password from many addresses. Counted for unknown emails too.
+		rateLimiter.check("login-account", email);
+		var user = users.findByEmail(email).orElse(null);
 		// Always compare a hash, so response time doesn't reveal which emails exist
 		String hash = user == null ? dummyHash : user.getPasswordHash();
 		if (!passwordEncoder.matches(request.password(), hash) || user == null) {
@@ -123,9 +124,17 @@ class AuthController {
 
 	@PostMapping("/confirm-email")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void confirmEmail(@Valid @RequestBody ConfirmEmailRequest request, HttpServletRequest http) {
+	void confirmEmail(@Valid @RequestBody LinkRequest request, HttpServletRequest http) {
 		limitRate("confirm-email", http);
 		accounts.confirmEmail(request.token());
+	}
+
+	/** The link from the welcome email. */
+	@PostMapping("/verify-email")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void verifyEmail(@Valid @RequestBody LinkRequest request, HttpServletRequest http) {
+		limitRate("verify-email", http);
+		accounts.verifyEmail(request.token());
 	}
 
 	static void requireSame(String password, String confirmation) {

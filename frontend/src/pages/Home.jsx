@@ -5,10 +5,12 @@ import { Link, useLocation } from 'react-router'
 import { Poster } from '../components/Artwork.jsx'
 import { ButtonLink } from '../components/Button.jsx'
 import Hero from '../components/Hero.jsx'
+import Intro from '../components/Intro.jsx'
 import { NowShowing } from '../components/Programme.jsx'
+import Icon from '../components/Icon.jsx'
 import QuickBook from '../components/QuickBook.jsx'
 import SeatIcon from '../components/SeatIcon.jsx'
-import Status, { Skeleton } from '../components/Status.jsx'
+import Status, { Empty, Skeleton } from '../components/Status.jsx'
 import { formatShort } from '../format.js'
 import { useFetch, useProgramme } from '../hooks.js'
 import { mark } from '../i18n.js'
@@ -38,6 +40,7 @@ export default function Home() {
   return (
     <>
       <title>{`CinemaKo | ${t('See the view before you book')}`}</title>
+      <Intro />
       <h1 className="sr-only">{t('CinemaKo, films, events and private hire')}</h1>
       {!programme.data && !programme.error && <Skeleton className="skeleton-hero" />}
       {nowShowing.length > 0 && <Hero films={nowShowing} />}
@@ -52,7 +55,7 @@ export default function Home() {
           </div>
           <div>
             <Status of={events} />
-            {events.data?.length === 0 && <p>{t('Nothing planned right now.')}</p>}
+            {events.data?.length === 0 && <Empty icon="calendar" title={t('Nothing planned right now')}>{t('You could be next: hire a hall for an event of your own.')}</Empty>}
             <ul className="event-lines">
               {events.data?.slice(0, 3).map((event) => (
                 <li key={event.id}><strong>{event.title}</strong> <span className="quiet">{formatShort(event.startsAt)}</span></li>
@@ -88,7 +91,7 @@ function HowItWorks({ films }) {
       <h2 id="how">{t('How booking works')}</h2>
       <ol>
         <li>
-          <div className="how-picture how-films" aria-hidden="true">{films.slice(0, 3).map((film) => <Poster key={film.id} movie={film} />)}</div>
+          <div className="how-picture how-films" aria-hidden="true">{films.length ? films.slice(0, 3).map((film) => <Poster key={film.id} movie={film} />) : <Icon name="film" />}</div>
           <h3>{t('Pick a film and a time')}</h3>
           <p>{t('Every showing for the coming days, with its hall and price.')}</p>
         </li>

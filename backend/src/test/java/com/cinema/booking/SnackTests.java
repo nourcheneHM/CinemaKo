@@ -86,7 +86,7 @@ class SnackTests extends BookingTestBase {
 		checkout(alice).andExpect(status().isOk());
 		@SuppressWarnings("unchecked")
 		ArgumentCaptor<List<BookingRepository.SnackRow>> lines = ArgumentCaptor.forClass(List.class);
-		verify(stripe).createSession(any(), any(), any(), lines.capture(), any());
+		verify(stripe).createSession(any(), any(), any(), lines.capture(), any(), any());
 		assertThat(lines.getValue()).singleElement().satisfies(line -> {
 			assertThat(line.price()).isEqualByComparingTo("6.50");
 			assertThat(line.quantity()).isEqualTo(2);

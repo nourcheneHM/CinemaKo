@@ -22,7 +22,7 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 	record BookingRow(Long id, String email, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt, Booking.Status status,
 			BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, Long invoiceNumber,
 			Instant paidAt, int durationMinutes, String stripeSessionId, String pickupCode, Instant snacksCollectedAt,
-			boolean isEvent, Language language) {
+			boolean isEvent, Language language, String promoCode, BigDecimal promoDiscount, BigDecimal giftCardAmount) {
 	}
 
 	record SeatRow(Long bookingId, String rowLabel, int number, SeatType type, BigDecimal price) {
@@ -53,7 +53,7 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 			select new com.cinema.booking.BookingRepository$BookingRow(
 			    b.id, u.email, m.id, st.id, m.title, h.name, st.startsAt, b.status, b.total, b.holdExpiresAt, b.ticketUsedAt,
 			    b.invoiceNumber, b.paidAt, m.durationMinutes, b.stripeSessionId, b.pickupCode, b.snacksCollectedAt,
-			    m.eventId is not null, u.language)
+			    m.eventId is not null, u.language, b.promoCode, b.promoDiscount, b.giftCardAmount)
 			from Booking b join User u on u.id = b.userId join Showtime st on st.id = b.showtimeId
 			join Movie m on m.id = st.movieId join Hall h on h.id = st.hallId
 			""";
@@ -182,6 +182,9 @@ interface BookingRepository extends JpaRepository<Booking, Long> {
 			SELECT id FROM expired
 			""", nativeQuery = true)
 	List<Long> releaseExpired(Instant now);
+
+	@Query("select distinct b.showtimeId from Booking b where b.id in :ids")
+	List<Long> findShowtimeIds(List<Long> ids);
 
 	@Modifying
 	@Query("""

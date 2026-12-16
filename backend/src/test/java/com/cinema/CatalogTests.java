@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
@@ -77,6 +78,18 @@ class CatalogTests {
 	void rejectsInvalidMovies() throws Exception {
 		admin(HttpMethod.POST, "/movies", movieJson(0)).andExpect(status().isBadRequest());
 		admin(HttpMethod.POST, "/movies", movieJson(90).replace("https://", "javascript:")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void filmsHaveMoodsForTheFilter() throws Exception {
+		mvc.perform(get("/api/movies/" + movie)).andExpect(jsonPath("$.moods", hasSize(0)));
+		String json = movieJson(90).replace("}", ",\"moods\":[\"LAUGH\",\"FAMILY\"]}");
+		admin(HttpMethod.PUT, "/movies/" + movie, json).andExpect(status().isOk());
+		mvc.perform(get("/api/movies")).andExpect(jsonPath("$[?(@.id == " + movie + ")].moods[*]").value(containsInAnyOrder("LAUGH", "FAMILY")));
+		// Only the moods that the filter knows
+		admin(HttpMethod.PUT, "/movies/" + movie, json.replace("LAUGH", "SLEEPY")).andExpect(status().isBadRequest());
+		admin(HttpMethod.PUT, "/movies/" + movie, json.replace("\"LAUGH\"", "null")).andExpect(status().isBadRequest());
+		admin(HttpMethod.PUT, "/movies/" + movie, movieJson(90)).andExpect(jsonPath("$.moods", hasSize(0)));
 	}
 
 	@Test

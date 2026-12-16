@@ -6,6 +6,7 @@ import java.util.List;
 
 import javax.imageio.ImageIO;
 
+import com.cinema.auth.AuthRateLimiter;
 import com.cinema.booking.StripeGateway.CheckoutSession;
 import com.cinema.mail.RecordingMailSender;
 import com.google.zxing.BinaryBitmap;
@@ -26,6 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -51,6 +53,7 @@ abstract class BookingTestBase {
 
 	@Autowired MockMvc mvc;
 	@Autowired JdbcClient db;
+	@Autowired AuthRateLimiter rateLimiter;
 
 	long alice;
 	long bob;
@@ -65,8 +68,10 @@ abstract class BookingTestBase {
 
 	@BeforeEach
 	void createFixtures() {
-		alice = insert("INSERT INTO users (email, password_hash, role, language) VALUES ('hold-alice@test.local', 'x', 'CUSTOMER', 'en')");
-		bob = insert("INSERT INTO users (email, password_hash, role, language) VALUES ('hold-bob@test.local', 'x', 'CUSTOMER', 'en')");
+		// Every test logs the same people in, so each starts a new minute for the limits
+		ReflectionTestUtils.setField(rateLimiter, "currentMinute", 0L);
+		alice = insert("INSERT INTO users (email, password_hash, role, language, email_verified) VALUES ('hold-alice@test.local', 'x', 'CUSTOMER', 'en', TRUE)");
+		bob = insert("INSERT INTO users (email, password_hash, role, language, email_verified) VALUES ('hold-bob@test.local', 'x', 'CUSTOMER', 'en', TRUE)");
 		hall = insert("INSERT INTO halls (name) VALUES ('hold-test-hall')");
 		movie = insert("INSERT INTO movies (title, description, genre, duration_minutes) VALUES ('hold-test', 'x', 'x', 90)");
 		showtime = insert("INSERT INTO showtimes (movie_id, hall_id, starts_at, base_price) VALUES (%d, %d, now() + interval '1 day', 10.01)"
@@ -133,7 +138,7 @@ abstract class BookingTestBase {
 	void aliceHolds(Long... seatIds) throws Exception {
 		booking = bookingId(hold(alice, seatIds).andExpect(status().isCreated()));
 		session = "cs_test_" + booking;
-		when(stripe.createSession(any(), any(), any(), any(), any())).thenReturn(new CheckoutSession(session, "https://pay.test/1"));
+		when(stripe.createSession(any(), any(), any(), any(), any(), any())).thenReturn(new CheckoutSession(session, "https://pay.test/1"));
 	}
 
 	ResultActions checkout(long user) throws Exception {

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useReducer, useState, useSyncExternalStore } from 'react'
-import { api, getToken, subscribe } from './api.js'
+import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
+import { api, API_URL, getToken, subscribe } from './api.js'
+import { withLive } from './seats.js'
 
 /** Loads a path, again every pollMs if given. A null path loads nothing. Old data stays visible while reloading. */
 export function useFetch(path, pollMs) {
@@ -28,6 +29,48 @@ export function useFetch(path, pollMs) {
 
   const current = state.path === path ? state : {}
   return { data: current.data, error: current.error, reload }
+}
+
+/**
+ * The seats of a showing, like useFetch, kept up to date over a WebSocket. viewers is how many people are looking, or
+ * null without a connection. Polling goes on, slower: it also frees seats whose hold just ran out.
+ */
+export function useLiveSeats(showtimeId) {
+  const [live, setLive] = useState(null) // the last message, and the fetched seats that it is newer than
+  const seatMap = useFetch(`/showtimes/${showtimeId}/seats`, live ? 15_000 : 5000)
+  const fetched = useRef(undefined)
+  useEffect(() => { fetched.current = seatMap.data }, [seatMap.data])
+
+  useEffect(() => {
+    let socket
+    let timer
+    let wait = 2000
+    let stopped = false
+    function connect() {
+      socket = new WebSocket(`${(API_URL || window.location.origin).replace(/^http/, 'ws')}/api/showtimes/${showtimeId}/live`)
+      socket.onmessage = ({ data }) => {
+        wait = 2000
+        if (!stopped) setLive({ ...JSON.parse(data), over: fetched.current })
+      }
+      socket.onclose = () => {
+        if (stopped) return
+        setLive(null)
+        timer = setTimeout(connect, wait)
+        wait = Math.min(wait * 2, 60_000)
+      }
+    }
+    connect()
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      socket.close()
+      setLive(null)
+    }
+  }, [showtimeId])
+
+  // Whatever arrived last is right, so a message counts until the next fetch
+  const data = useMemo(() => (live && live.over === seatMap.data ? withLive(seatMap.data, live) : seatMap.data), [seatMap.data, live])
+  return { ...seatMap, data, viewers: live?.viewers ?? null }
 }
 
 /** A file that needs the login header, so it can't be a plain link: url is a blob URL once it is loaded. */
@@ -71,7 +114,7 @@ export function useUser() {
   if (!token) return null
   try {
     const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-    return { isAdmin: claims.role === 'ADMIN' }
+    return { isAdmin: claims.role === 'ADMIN', isStaff: claims.role === 'STAFF' }
   } catch {
     return null
   }

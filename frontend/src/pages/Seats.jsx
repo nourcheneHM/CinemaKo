@@ -10,10 +10,11 @@ import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import Countdown from '../components/Countdown.jsx'
 import SeatIcon from '../components/SeatIcon.jsx'
 import SeatMap from '../components/SeatMap.jsx'
-import Status, { Skeleton } from '../components/Status.jsx'
+import Icon from '../components/Icon.jsx'
+import Status, { Empty, Skeleton } from '../components/Status.jsx'
 import Stepper from '../components/Stepper.jsx'
 import { price } from '../format.js'
-import { useAction, useFetch, useSecondsLeft, useUser } from '../hooks.js'
+import { useAction, useFetch, useLiveSeats, useSecondsLeft, useUser } from '../hooks.js'
 import { mark } from '../i18n.js'
 import { toast } from '../toast.js'
 import { NotFound } from './Errors.jsx'
@@ -30,7 +31,7 @@ export default function Seats() {
 
   const movie = useFetch(`/movies/${movieId}`)
   const showtimes = useFetch(`/movies/${movieId}/showtimes`)
-  const seatMap = useFetch(`/showtimes/${showtimeId}/seats`, 5000)
+  const seatMap = useLiveSeats(showtimeId)
   const bookings = useFetch(user ? '/me/bookings' : null)
 
   const waitlist = useFetch(user ? '/me/waitlist' : null, 30_000)
@@ -83,6 +84,14 @@ export default function Seats() {
       <div className="page">
         <h1>{t('This showing has already started')}</h1>
         <p><Link to={`/movies/${movieId}`}>{movie.data.eventId ? t('See the other events') : t('See other times for {{title}}', { title: movie.data.title })}</Link></p>
+      </div>
+    )
+  }
+
+  if (!seatMap.data.length) {
+    return (
+      <div className="page">
+        <Empty icon="hall" title={t('This hall has no seats yet')} action={<ButtonLink className="primary" to={`/movies/${movieId}`}>{t('See other times for {{title}}', { title: movie.data.title })}</ButtonLink>} />
       </div>
     )
   }
@@ -156,7 +165,10 @@ export default function Seats() {
       <Breadcrumbs trail={movie.data.eventId ? [[mark('Events'), '/events']] : [[mark('Movies'), '/movies'], [movie.data.title, `/movies/${movieId}`]]} page={t('Choose seats')} />
       <Stepper current={1} links={[`/movies/${movieId}`]} />
       <header className="booking-head">
-        <h1>{t('Choose your seats')}</h1>
+        <div>
+          <h1>{t('Choose your seats')}</h1>
+          {seatMap.viewers > 0 && <p className="viewers"><Icon name="eye" /> {t('{{count}} people viewing this showing', { count: seatMap.viewers })}</p>}
+        </div>
         <div className="switch" role="group" aria-label={t('Seat view')}>
           <Button aria-pressed={!in3D} onClick={() => setIn3D(false)}>{t('2D map')}</Button>
           <Button aria-pressed={in3D} onClick={() => open3D(null)}>{t('3D hall')}</Button>

@@ -9,6 +9,7 @@ import '@fontsource/ibm-plex-sans-arabic/arabic-600.css'
 import '@fontsource/ibm-plex-sans-arabic/arabic-700.css'
 import './index.css'
 import App from './App.jsx'
+import { startWorker } from './offline.js'
 import { startPreferences } from './preferences.js'
 
 await startPreferences()
@@ -21,3 +22,4 @@ createRoot(document.getElementById('root')).render(
     </MotionConfig>
   </StrictMode>,
 )
+startWorker().catch(() => {}) // without it, the website only needs a connection

@@ -17,6 +17,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 @Entity
 @Table(name = "bookings")
 class Booking {
@@ -45,7 +48,18 @@ class Booking {
 
 	private Instant holdExpiresAt;
 
+	/** After the promo code. A gift card may pay a part of it. */
 	private BigDecimal total;
+
+	private Long promoCodeId;
+
+	private String promoCode;
+
+	private BigDecimal promoDiscount = BigDecimal.ZERO;
+
+	private Long giftCardId;
+
+	private BigDecimal giftCardAmount = BigDecimal.ZERO;
 
 	private String stripeSessionId;
 
@@ -80,16 +94,36 @@ class Booking {
 		this.holdExpiresAt = holdExpiresAt;
 		this.seats = seats;
 		this.snacks = List.of();
-		updateTotal();
+		this.total = subtotal();
 	}
 
+	/** The order and the codes can change until the hold ends or Stripe's page shows what to pay. */
+	void requireOpen() {
+		if (status != Status.HELD || !holdExpiresAt.isAfter(Instant.now())) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "This hold has expired or is already paid");
+		}
+		if (stripeSessionId != null) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "You already started paying, so the order can't change any more");
+		}
+	}
+
+	/** Changes the price, so DiscountService.update must follow. */
 	void order(List<BookedSnack> snacks) {
 		this.snacks = snacks;
-		updateTotal();
 	}
 
-	private void updateTotal() {
-		total = Stream.concat(seats.stream().map(BookedSeat::price),
+	void setDiscounts(Long promoCodeId, String promoCode, BigDecimal promoDiscount, Long giftCardId, BigDecimal giftCardAmount) {
+		this.promoCodeId = promoCodeId;
+		this.promoCode = promoCode;
+		this.promoDiscount = promoDiscount;
+		this.giftCardId = giftCardId;
+		this.giftCardAmount = giftCardAmount;
+		this.total = subtotal().subtract(promoDiscount);
+	}
+
+	/** Seats and snacks, before any discount. */
+	BigDecimal subtotal() {
+		return Stream.concat(seats.stream().map(BookedSeat::price),
 				snacks.stream().map(snack -> snack.price().multiply(BigDecimal.valueOf(snack.quantity()))))
 			.reduce(BigDecimal.ZERO, BigDecimal::add);
 	}
@@ -109,6 +143,10 @@ class Booking {
 
 	Long getId() {
 		return id;
+	}
+
+	Long getShowtimeId() {
+		return showtimeId;
 	}
 
 	Long getUserId() {
@@ -141,6 +179,24 @@ class Booking {
 
 	BigDecimal getTotal() {
 		return total;
+	}
+
+	Long getPromoCodeId() {
+		return promoCodeId;
+	}
+
+	Long getGiftCardId() {
+		return giftCardId;
+	}
+
+	/** What the promo code and the gift card take off the bill at Stripe. */
+	BigDecimal getDiscount() {
+		return promoDiscount.add(giftCardAmount);
+	}
+
+	/** What is left to pay by card. */
+	BigDecimal getDue() {
+		return total.subtract(giftCardAmount);
 	}
 
 }

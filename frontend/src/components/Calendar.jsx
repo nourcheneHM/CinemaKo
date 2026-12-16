@@ -11,13 +11,15 @@ import { monday } from '../schedule.js'
 import { CONTACT } from '../site.js'
 import { toast } from '../toast.js'
 import { Poster } from './Artwork.jsx'
-import { Button } from './Button.jsx'
+import { Button, ButtonLink } from './Button.jsx'
+import CalendarLink from './CalendarLink.jsx'
 import CancelHire from './CancelHire.jsx'
 import Confetti from './Confetti.jsx'
 import Dialog from './Dialog.jsx'
+import FreeEvenings from './FreeEvenings.jsx'
 import Icon from './Icon.jsx'
 import PlanCard, { GhostCard } from './PlanCard.jsx'
-import Status, { Skeleton } from './Status.jsx'
+import Status, { Empty, Skeleton } from './Status.jsx'
 import Ticket from './Ticket.jsx'
 
 const KINDS = { BOOKING: mark('Film'), EVENT: mark('Event'), HIRE: mark('Private hire'), WAITLIST: mark('Waitlist'), WATCHLIST: mark('Release on your watchlist') }
@@ -74,6 +76,13 @@ export default function Calendar({ bookings, requests }) {
             : <Week {...shared} cards={{ onTicket: setTicketId, onCancelHire: setCancelling, onChange: plans.reload }} />}
         </motion.div>
       </div>
+      {isMonth && plans.data?.length === 0 && (
+        <Empty icon="calendar" title={t('Nothing planned this month')} action={<ButtonLink className="primary" to="/movies">{t('Find a film')}</ButtonLink>}>
+          {t('Tickets, private hires and films you save appear here.')}
+        </Empty>
+      )}
+      {!isMonth && <FreeEvenings />}
+      <CalendarLink />
       <p className="quiet"><Trans i18nKey="Paid tickets can’t be cancelled online. If your plans change, call us on <a>{{phone}}</a>." values={{ phone: CONTACT.phone }}
         components={{ a: <a href={`tel:${CONTACT.phone.replaceAll(' ', '')}`} dir="ltr" /> }} /></p>
       {booking && <Dialog title={t('Your ticket')} className="ticket-dialog" onClose={() => setTicketId(null)}><Ticket booking={booking} /></Dialog>}

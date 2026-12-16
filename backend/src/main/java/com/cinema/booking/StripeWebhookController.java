@@ -17,17 +17,21 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 class StripeWebhookController {
 
+	private static final String EXPIRED = "checkout.session.expired";
 	private static final String PAYMENT_FAILED = "payment_intent.payment_failed";
 
 	private final PaymentService payments;
+	private final GiftCardService giftCards;
 	private final String webhookSecret;
 
-	StripeWebhookController(PaymentService payments, @Value("${app.stripe-webhook-secret}") String webhookSecret) {
+	StripeWebhookController(PaymentService payments, GiftCardService giftCards,
+			@Value("${app.stripe-webhook-secret}") String webhookSecret) {
 		// An empty or placeholder secret would let anyone forge a payment
 		if (!webhookSecret.matches("whsec_\\w{16,}")) {
 			throw new IllegalStateException("STRIPE_WEBHOOK_SECRET must be a real signing secret (whsec_...)");
 		}
 		this.payments = payments;
+		this.giftCards = giftCards;
 		this.webhookSecret = webhookSecret;
 	}
 
@@ -47,22 +51,38 @@ class StripeWebhookController {
 		// "Unsafe" only means the account may use another API version; the fields read here exist in all of them
 		var object = event.getDataObjectDeserializer().deserializeUnsafe();
 		var metadata = ((MetadataStore<?>) object).getMetadata();
-		String bookingId = metadata == null ? null : metadata.get("booking_id");
-		if (bookingId == null) {
-			return; // not created by this app, e.g. from "stripe trigger"
+		// Neither: not created by this app, e.g. from "stripe trigger"
+		if (metadata != null && metadata.get("booking_id") != null) {
+			bookingEvent(event.getType(), Long.valueOf(metadata.get("booking_id")), object);
 		}
-		switch (event.getType()) {
-			case "checkout.session.completed" -> {
-				var session = (Session) object;
-				if ("paid".equals(session.getPaymentStatus())) {
-					payments.paymentCompleted(Long.valueOf(bookingId), session.getId(), session.getPaymentIntent());
-				}
-			}
-			case "checkout.session.expired" -> payments.sessionExpired(Long.valueOf(bookingId), ((Session) object).getId());
-			case PAYMENT_FAILED -> payments.paymentFailed(Long.valueOf(bookingId));
-			default -> {
-			}
+		else if (metadata != null && metadata.get("gift_card_id") != null) {
+			giftCardEvent(event.getType(), Long.valueOf(metadata.get("gift_card_id")), object);
 		}
+	}
+
+	private void bookingEvent(String type, Long id, Object object) {
+		if (type.equals(PAYMENT_FAILED)) {
+			payments.paymentFailed(id);
+		}
+		else if (object instanceof Session session && isPaid(type, session)) {
+			payments.paymentCompleted(id, session.getId(), session.getPaymentIntent());
+		}
+		else if (object instanceof Session session && type.equals(EXPIRED)) {
+			payments.sessionExpired(id, session.getId());
+		}
+	}
+
+	private void giftCardEvent(String type, Long id, Object object) {
+		if (object instanceof Session session && isPaid(type, session)) {
+			giftCards.paymentCompleted(id, session.getId());
+		}
+		else if (object instanceof Session session && type.equals(EXPIRED)) {
+			giftCards.sessionExpired(id, session.getId());
+		}
+	}
+
+	private static boolean isPaid(String type, Session session) {
+		return type.equals("checkout.session.completed") && "paid".equals(session.getPaymentStatus());
 	}
 
 }

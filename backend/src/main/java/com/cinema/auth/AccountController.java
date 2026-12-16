@@ -24,10 +24,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/me")
 class AccountController {
 
-	record ProfileDto(String email, String name, String phone, User.Language language, User.Theme theme) {
+	record ProfileDto(String email, String name, String phone, User.Language language, User.Theme theme,
+			boolean emailVerified) {
 
 		static ProfileDto of(User user) {
-			return new ProfileDto(user.getEmail(), user.getName(), user.getPhone(), user.getLanguage(), user.getTheme());
+			return new ProfileDto(user.getEmail(), user.getName(), user.getPhone(), user.getLanguage(), user.getTheme(),
+					user.isEmailVerified());
 		}
 
 	}
@@ -54,10 +56,12 @@ class AccountController {
 
 	private final AccountService accounts;
 	private final UserRepository users;
+	private final AuthRateLimiter rateLimiter;
 
-	AccountController(AccountService accounts, UserRepository users) {
+	AccountController(AccountService accounts, UserRepository users, AuthRateLimiter rateLimiter) {
 		this.accounts = accounts;
 		this.users = users;
+		this.rateLimiter = rateLimiter;
 	}
 
 	@GetMapping
@@ -80,6 +84,14 @@ class AccountController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void changeEmail(@Valid @RequestBody EmailRequest request, @AuthenticationPrincipal Jwt jwt) {
 		accounts.requestEmailChange(id(jwt), AuthController.normalize(request.newEmail()), request.currentPassword());
+	}
+
+	/** Sends the link from the welcome email again. Does nothing once the address is confirmed. */
+	@PostMapping("/verify-email")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void resendVerification(@AuthenticationPrincipal Jwt jwt) {
+		rateLimiter.check("verify-email", jwt.getSubject());
+		accounts.sendVerification(id(jwt));
 	}
 
 	@PostMapping("/password")

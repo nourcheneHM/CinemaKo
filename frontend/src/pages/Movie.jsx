@@ -1,7 +1,7 @@
 import { t } from 'i18next'
 import { motion } from 'motion/react'
-import { useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router'
+import { useState, ViewTransition } from 'react'
+import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { Backdrop, Poster } from '../components/Artwork.jsx'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import { Button, ButtonLink } from '../components/Button.jsx'
@@ -18,17 +18,18 @@ import { NotFound } from './Errors.jsx'
 
 export default function Movie() {
   const { movieId } = useParams()
+  const known = useLocation().state?.film // from the card that was clicked, so its poster has somewhere to go
   const movie = useFetch(`/movies/${movieId}`)
   const showtimes = useFetch(`/movies/${movieId}/showtimes`)
   const privately = useFetch('/showtimes/private')
   const reviews = useFetch(`/movies/${movieId}/reviews`)
   const [chosenDay, setDay] = useState(null)
   if ([400, 404].includes(movie.error?.status)) return <NotFound title={t('We can’t find this film')} />
-  if (!movie.data) {
+  const film = movie.data ?? known
+  if (!film) {
     return movie.error ? <div className="page"><Status of={movie} /></div> : <Skeleton className="skeleton-hero" />
   }
 
-  const film = movie.data
   if (film.eventId) return <Navigate to="/events" replace />
   const days = groupByDay(showtimes.data ?? [])
   const [day, dayShowtimes = []] = days.find(([name]) => name === chosenDay) ?? days[0] ?? []
@@ -42,7 +43,7 @@ export default function Movie() {
         <Backdrop movie={film} className="is-blurred" />
         <div className="film-hero-content">
           <Breadcrumbs trail={[[mark('Movies'), '/movies']]} page={film.title} />
-          <Poster movie={film} />
+          <ViewTransition name={`film-${film.id}`} share="film" default="none"><Poster movie={film} /></ViewTransition>
           <div className="film-hero-text">
             <h1 className="display">{film.title}</h1>
             <p className="hero-meta">{stored(film.genre)}{comma()}{formatDuration(film.durationMinutes)}</p>

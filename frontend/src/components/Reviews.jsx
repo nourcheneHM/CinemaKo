@@ -7,7 +7,7 @@ import { toast } from '../toast.js'
 import { Button } from './Button.jsx'
 import Field from './Field.jsx'
 import StarInput, { Stars } from './StarInput.jsx'
-import Status, { Skeleton } from './Status.jsx'
+import Status, { Empty, Skeleton } from './Status.jsx'
 
 /** reviews is the useFetch result for this film, which the page also needs for the average. */
 export default function Reviews({ movieId, reviews }) {
@@ -17,7 +17,7 @@ export default function Reviews({ movieId, reviews }) {
     <section className="reviews" aria-labelledby="reviews">
       <h2 id="reviews">{t('Reviews')}</h2>
       <Status of={reviews}><Skeleton className="skeleton-row" lines={2} /></Status>
-      {reviews.data?.count === 0 && <p className="quiet">{t('No reviews yet. Anyone who saw the film here can write one.')}</p>}
+      {reviews.data?.count === 0 && <Empty icon="star" title={t('No reviews yet')}>{t('Anyone who saw the film here can write one.')}</Empty>}
       {mine.data?.allowed && !own && <ReviewForm movieId={movieId} onSaved={() => { reviews.reload(); mine.reload() }} />}
       {own?.hidden && <p className="notice">{t('Our team has hidden your review, so only you know about it.')}</p>}
       <ul>

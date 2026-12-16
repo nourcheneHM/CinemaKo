@@ -1,5 +1,7 @@
 # CinemaKo
 
+[![CI](https://github.com/nourcheneHM/CinemaKo/actions/workflows/ci.yml/badge.svg)](https://github.com/nourcheneHM/CinemaKo/actions/workflows/ci.yml)
+
 A cinema website: browse films, choose seats on a map or in a 3D hall, pay, and get a QR ticket. Customers have their own area, and staff have an admin area to run the cinema.
 
 Built with Java 25 and Spring Boot 4.1, React with Vite and React Three Fiber, and PostgreSQL 17.
@@ -11,17 +13,21 @@ Built with Java 25 and Spring Boot 4.1, React with Vite and React Three Fiber, a
 **Booking**
 
 - Films with trailers, showtimes and events
-- Seat picker in 2D (works with the keyboard) and 3D, with the view from your own seat
+- Seat picker in 2D (works with the keyboard) and 3D, with the view from your own seat. Pointing at a seat shows its view at once.
+- Seats that others take change live, and you see how many people are looking at the same showing
+- Films by mood: date night, family, thrill, laugh or cry
 - Seats are held for 10 minutes, and for about 30 once payment starts. Two people can never get the same seat.
 - Snacks and combos, picked up with a code
 - Payment with Stripe Checkout in test mode
-- QR ticket, PDF invoice and calendar file
+- Promo codes, and gift cards that are sent by email. What is left on a card stays there for next time.
+- QR ticket, PDF invoice and calendar file, and a foil souvenir ticket in the film's colours to save as a picture
 - Waitlist when a showing is sold out
 - Private hire of a hall
 
 **Member area**
 
-- My week: a calendar with everything that is booked
+- My week: a calendar with everything that is booked, and up to three showings for your free evenings
+- A private link that keeps your phone's calendar app up to date
 - Tickets, watchlist, and a diary of films seen with a recap of the year
 - Loyalty points, badges and member levels
 - Reviews of films you have seen
@@ -31,13 +37,14 @@ Built with Java 25 and Spring Boot 4.1, React with Vite and React Three Fiber, a
 
 - Dashboard, analytics with a heat map of the seats, and a weekly schedule per hall
 - Films, showtimes, events, snacks, reviews and hall requests
-- Ticket check with the QR code, and snack pickup
+- Promo codes with an end date and a usage limit
+- Ticket check with the QR code, and snack pickup. Staff accounts can do only this.
 
 **Everywhere**
 
 - French, English and Arabic (right to left)
 - Light and dark theme
-- Made for phones too
+- Made for phones too: it can be installed like an app, and tickets open without a connection
 
 ## Screenshots
 
@@ -58,7 +65,7 @@ Built with Java 25 and Spring Boot 4.1, React with Vite and React Three Fiber, a
 These steps are for Windows. You need:
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- Java 25 and Node.js 22.12 or newer
+- Java 25 and Node.js 24 or newer
 - The [Stripe CLI](https://docs.stripe.com/stripe-cli) and a free Stripe account
 
 1. Copy the settings file:
@@ -112,6 +119,20 @@ The admin password is only read when the database is first created. The customer
 
 The seed is for local use only. Don't run it on a public server.
 
+Type the promo code `CINEMAKO10` at checkout for 10% off. New accounts have to confirm their email before they can book: open the link in <http://localhost:8025>. To make someone staff, log in as the admin and open **People**.
+
+## On a phone, and offline
+
+Installing and offline tickets need the built site, not the development server:
+
+```powershell
+cd frontend; npm run build; npm run preview
+```
+
+It uses the same address as the development server, so stop that one first. Open the site, then **Tickets** once: from then on they also open without a connection. Browsers allow this only on `https://` addresses and on `localhost`, so a phone needs a copy of the site with HTTPS. Tickets are saved only on phones, tablets and in the installed app, and logging out removes them.
+
+The calendar link is the same: Google Calendar can read it only when the site has a public address.
+
 ## Starting the parts yourself
 
 ```powershell
@@ -129,6 +150,21 @@ Use a separate window for each, starting in the project folder.
 cd backend; .\mvnw.cmd test        # the database must be running
 cd frontend; npm run lint; npm test; npm run build
 ```
+
+GitHub runs all of these on every push to `master` and on every pull request.
+
+## Security
+
+- Two people can't book the same seat, because the database refuses it.
+- Prices are worked out on the server, and only Stripe's signed message marks a card payment as paid.
+- Booking needs a confirmed email address. Logins are limited to 10 tries a minute, per address and per account, and requests to 256 KB.
+- A Content-Security-Policy limits what the pages can load. `npm run dev` and `npm run preview` send it. **Another web server has to send it too**, with every page:
+
+  ```
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; font-src 'self' data:; connect-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  ```
+
+  If the API has another address (`VITE_API_URL`), add it to `connect-src`, once with `https://` and once with `wss://`.
 
 ## Credits
 

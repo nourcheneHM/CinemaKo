@@ -15,7 +15,7 @@ import jakarta.persistence.Table;
 @Table(name = "account_tokens")
 class AccountToken {
 
-	enum Purpose { RESET_PASSWORD, CHANGE_EMAIL }
+	enum Purpose { RESET_PASSWORD, CHANGE_EMAIL, VERIFY_EMAIL }
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)

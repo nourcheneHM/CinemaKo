@@ -1,12 +1,13 @@
 import { t } from 'i18next'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { price } from '../format.js'
 import { mark } from '../i18n.js'
-import { curve, facing, SEAT_SPACING, seatLabel, seatState, TYPE_NAMES } from '../seats.js'
+import { curve, facing, isWeakDevice, SEAT_SPACING, seatLabel, seatState, TYPE_NAMES } from '../seats.js'
 import { Backdrop } from './Artwork.jsx'
 import { Button } from './Button.jsx'
 import Icon from './Icon.jsx'
 import SeatIcon from './SeatIcon.jsx'
+import SeatPreview from './SeatPreview.jsx'
 
 const ROW_PITCH = 1.28 // in seat widths
 const SCREEN_SPACE = 0.23 // height kept for the screen, as a share of the map's width
@@ -28,6 +29,8 @@ export default function SeatMap({ seats, selectedIds, mineLabels, locked, onTogg
   const rows = [...Map.groupBy(seats, (seat) => seat.rowLabel)]
   const down = columns * SCREEN_SPACE + rows.length * ROW_PITCH + bend / SEAT_SPACING + 0.5
   const { box, zoom, zoomBy, drag } = useZoom(columns + 3)
+  const stage = useRef(null)
+  const preview = usePreview(stage, seats)
 
   function onKeyDown(event) {
     const next = neighbour(rows, seats.find((seat) => seat.id === focusedId), event.key)
@@ -38,7 +41,7 @@ export default function SeatMap({ seats, selectedIds, mineLabels, locked, onTogg
   }
 
   return (
-    <div className="seat-stage">
+    <div className="seat-stage" ref={stage} {...preview.events}>
       <div className="seat-scroller" ref={box} style={{ '--across': columns + 3, '--down': down }} {...drag}>
         <div className="seat-map" ref={map} onKeyDown={onKeyDown}
           style={{ '--zoom': zoom, height: seatsWide(down) }}
@@ -82,12 +85,61 @@ export default function SeatMap({ seats, selectedIds, mineLabels, locked, onTogg
           </div>
         </div>
       </div>
+      {preview.place && <SeatPreview place={preview.place} shown={preview.shown} seats={seats} selectedIds={selectedIds} mineLabels={mineLabels} movie={movie} />}
       <div className="zoom-buttons" role="group" aria-label={t('Zoom')}>
         <Button className="round" aria-label={t('Zoom in')} disabled={zoom >= MAX_ZOOM} onClick={() => zoomBy(1.35)}><Icon name="plus" /></Button>
         <Button className="round" aria-label={t('Zoom out')} disabled={zoom <= 1} onClick={() => zoomBy(1 / 1.35)}><Icon name="minus" /></Button>
       </div>
     </div>
   )
+}
+
+const PREVIEW_WIDTH = 256
+const PREVIEW_HEIGHT = 190
+
+/**
+ * Which seat to show the view from: the one under the mouse, the one the keyboard is on, or the one just tapped. Not on
+ * weak devices, nor for people who save data: the 3D scene is the largest download of the website.
+ */
+function usePreview(stage, seats) {
+  const [place, setPlace] = useState(null)
+  const [shown, setShown] = useState(false)
+  const [allowed] = useState(() => !navigator.connection?.saveData && !isWeakDevice())
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  function show(event, delay, seconds) {
+    const button = event.target.closest?.('[data-seat]')
+    if (!allowed || !button) return
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      const around = stage.current.getBoundingClientRect()
+      const at = button.getBoundingClientRect()
+      const isBelow = at.top - PREVIEW_HEIGHT < Math.max(0, around.top - 24)
+      setPlace({
+        seat: seats.find((seat) => seat.id === Number(button.dataset.seat)), isBelow,
+        x: Math.min(Math.max(at.left + at.width / 2 - around.left, PREVIEW_WIDTH / 2), around.width - PREVIEW_WIDTH / 2),
+        y: (isBelow ? at.bottom + 8 : at.top - 8) - around.top,
+      })
+      setShown(true)
+      if (seconds) timer.current = setTimeout(setShown, seconds * 1000, false)
+    }, delay)
+  }
+  function hide() {
+    clearTimeout(timer.current)
+    setShown(false)
+  }
+
+  const events = {
+    onPointerOver: (event) => event.pointerType === 'mouse' && (event.buttons ? hide() : event.target.closest('[data-seat]') ? show(event, shown ? 0 : 150) : hide()),
+    onPointerLeave: hide,
+    onFocus: (event) => event.target.matches(':focus-visible') && show(event, 150), // after the map has scrolled to it
+    onBlur: hide,
+    onClick: (event) => event.nativeEvent.pointerType === 'touch' && show(event, 0, 4),
+    onKeyDown: (event) => event.key === 'Escape' && hide(),
+    onScrollCapture: () => setShown(false),
+  }
+  return { place, shown, events }
 }
 
 /**

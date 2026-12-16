@@ -44,6 +44,7 @@ class HoldService {
 	}
 
 	Booking hold(Long showtimeId, Set<Long> seatIds, Long userId) {
+		users.requireVerifiedEmail(userId);
 		Instant now = Instant.now();
 		var showtime = showtimes.findLockedById(showtimeId)
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -72,6 +73,7 @@ class HoldService {
 			// The unique constraint on (showtime_id, seat_id) decides who wins
 			var booking = bookings.saveAndFlush(new Booking(userId, showtimeId, now.plus(HOLD), booked));
 			events.publishEvent(new BookingEvent(booking.getId(), BookingEvent.Type.HELD));
+			events.publishEvent(new SeatsChanged(showtimeId));
 			return booking;
 		}
 		catch (DataIntegrityViolationException e) {
@@ -84,6 +86,7 @@ class HoldService {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
 		bookings.freeSeats(bookingId);
+		events.publishEvent(new SeatsChanged(showtimeId));
 	}
 
 	/** Seats they hadn't paid for are free again. If a payment is still under way, the webhook refunds it. */
@@ -92,6 +95,7 @@ class HoldService {
 		for (var booking : bookings.findLockedHolds(event.userId())) {
 			booking.setStatus(Booking.Status.CANCELLED);
 			bookings.freeSeats(booking.getId());
+			events.publishEvent(new SeatsChanged(booking.getShowtimeId()));
 		}
 		bookings.deleteNeverPaid(event.userId());
 	}
@@ -102,7 +106,9 @@ class HoldService {
 	}
 
 	private void releaseExpired(Instant now) {
-		bookings.releaseExpired(now).forEach(id -> events.publishEvent(new BookingEvent(id, BookingEvent.Type.EXPIRED)));
+		var expired = bookings.releaseExpired(now);
+		expired.forEach(id -> events.publishEvent(new BookingEvent(id, BookingEvent.Type.EXPIRED)));
+		bookings.findShowtimeIds(expired).forEach(id -> events.publishEvent(new SeatsChanged(id)));
 	}
 
 }

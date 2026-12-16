@@ -1,26 +1,29 @@
 import { t } from 'i18next'
-import { motion } from 'motion/react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore, ViewTransition } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutlet, useParams } from 'react-router'
 import { getToken, setUnauthorizedHandler, subscribe } from './api.js'
 import Footer from './components/Footer.jsx'
 import Header from './components/Header.jsx'
+import SiteNotice from './components/SiteNotice.jsx'
 import { Skeleton } from './components/Status.jsx'
 import TabBar, { BackToTop } from './components/TabBar.jsx'
 import Toasts from './components/Toasts.jsx'
 import { useUser } from './hooks.js'
+import { useOnline } from './offline.js'
 import { loadPreferences } from './preferences.js'
 import Checkout from './pages/Checkout.jsx'
-import { ConfirmEmail, ForgotPassword, ResetPassword } from './pages/EmailLinks.jsx'
+import { ConfirmEmail, ForgotPassword, ResetPassword, VerifyEmail } from './pages/EmailLinks.jsx'
 import { ErrorBoundary, NotFound } from './pages/Errors.jsx'
 import Events from './pages/Events.jsx'
+import GiftCards from './pages/GiftCards.jsx'
 import HallRequest from './pages/HallRequest.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
 import Me from './pages/me/Me.jsx'
 import Movie from './pages/Movie.jsx'
 import Movies from './pages/Movies.jsx'
+import OfflineTickets from './pages/OfflineTickets.jsx'
 import Seats from './pages/Seats.jsx'
 import Snacks from './pages/Snacks.jsx'
 import Success from './pages/Success.jsx'
@@ -39,11 +42,13 @@ export default function App() {
           <Route path="movies/:movieId" element={<Movie />} />
           <Route path="movies/:movieId/showtimes/:showtimeId" element={<Seats />} />
           <Route path="events" element={<Events />} />
+          <Route path="gift-cards" element={<GiftCards />} />
           <Route path="login" element={<Login key="login" />} />
           <Route path="register" element={<Login key="register" isNew />} />
           <Route path="forgot-password" element={<ForgotPassword />} />
           <Route path="reset-password" element={<ResetPassword />} />
           <Route path="confirm-email" element={<ConfirmEmail />} />
+          <Route path="verify-email" element={<VerifyEmail />} />
           <Route element={<RequireLogin />}>
             <Route path="checkout/:bookingId" element={<Checkout />} />
             <Route path="checkout/:bookingId/snacks" element={<Snacks />} />
@@ -66,7 +71,11 @@ export default function App() {
 
 function RequireLogin() {
   const location = useLocation()
-  return useUser() ? <Outlet /> : <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />
+  const user = useUser()
+  const online = useOnline()
+  // The login can't work either, and the one from before has usually ended
+  if (!online && location.pathname.startsWith('/me')) return <OfflineTickets />
+  return user ? <Outlet /> : <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />
 }
 
 /** Where the pages of the old account went. Emails already sent still link to them. */
@@ -103,7 +112,11 @@ function Root() {
   return (
     <>
       <a className="skip-link" href="#main">{t('Skip to content')}</a>
-      <ErrorBoundary><Outlet /></ErrorBoundary>
+      <SiteNotice />
+      {/* Between the website, the member area and the admin area, everything changes */}
+      <ViewTransition key={pathname.match(/^\/(me|admin)\b/)?.[1] ?? 'site'} enter="page" exit="page" default="none">
+        <div><ErrorBoundary><Outlet /></ErrorBoundary></div>
+      </ViewTransition>
       <Toasts />
     </>
   )
@@ -120,10 +133,10 @@ function Layout() {
     <div className={isBooking ? 'site' : 'site has-tab-bar'}>
       <Header />
       <main id="main" tabIndex={-1}>
-        {/* No fade out: a page that is leaving would already read the next address */}
-        <motion.div key={pathname} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
-          <ErrorBoundary>{page}</ErrorBoundary>
-        </motion.div>
+        {/* The browser fades from a picture of the old page to the new one. Older browsers simply switch. */}
+        <ViewTransition key={pathname} enter="page" exit="page" default="none">
+          <div><ErrorBoundary>{page}</ErrorBoundary></div>
+        </ViewTransition>
       </main>
       <Footer />
       <BackToTop />

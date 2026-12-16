@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.cinema.auth.AccountDeleted;
 import com.cinema.auth.AuthRateLimiter;
+import com.cinema.auth.UserRepository;
 import com.cinema.booking.CalendarFile;
 import com.cinema.catalog.HallRepository;
 import com.cinema.catalog.ShowtimeRepository;
@@ -55,20 +56,23 @@ class HallRequestController {
 	private final ShowtimeRepository showtimes;
 	private final ApplicationEventPublisher events;
 	private final AuthRateLimiter rateLimiter;
+	private final UserRepository users;
 
 	HallRequestController(HallRequestRepository requests, HallRepository halls, ShowtimeRepository showtimes,
-			ApplicationEventPublisher events, AuthRateLimiter rateLimiter) {
+			ApplicationEventPublisher events, AuthRateLimiter rateLimiter, UserRepository users) {
 		this.requests = requests;
 		this.halls = halls;
 		this.showtimes = showtimes;
 		this.events = events;
 		this.rateLimiter = rateLimiter;
+		this.users = users;
 	}
 
 	@PostMapping("/hall-requests")
 	@ResponseStatus(HttpStatus.CREATED)
 	CreatedDto create(@Valid @RequestBody CreateRequest request, @AuthenticationPrincipal Jwt jwt) {
 		rateLimiter.check("hall-request", jwt.getSubject()); // each one sends an email
+		users.requireVerifiedEmail(Long.valueOf(jwt.getSubject()));
 		if (!request.endsAt().isAfter(request.startsAt())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The end must be after the start");
 		}
@@ -108,8 +112,8 @@ class HallRequestController {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "This hire isn't approved");
 		}
 		var formats = Formats.of(request.language());
-		return CalendarFile.of("hire-" + id, request.startsAt(), request.endsAt(), formats.text("calendar.hire"), request.hallName(),
-				formats.text("calendar.hireText", request.guestCount(), id));
+		return CalendarFile.of(new CalendarFile.Entry("hire-" + id, request.startsAt(), request.endsAt(), formats.text("calendar.hire"), request.hallName(),
+				formats.text("calendar.hireText", request.guestCount(), id)));
 	}
 
 	@GetMapping("/admin/hall-requests")

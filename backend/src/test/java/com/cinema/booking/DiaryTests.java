@@ -1,9 +1,12 @@
 package com.cinema.booking;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 import com.cinema.auth.AccountDeleted;
+import com.cinema.mail.Formats;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +39,10 @@ class DiaryTests extends BookingTestBase {
 		db.sql("DELETE FROM waitlist WHERE showtime_id = ?").param(showtime).update();
 		db.sql("UPDATE movies SET event_id = NULL WHERE id = ?").param(movie).update();
 		db.sql("DELETE FROM events WHERE title = 'diary-test'").update();
+		db.sql("DELETE FROM bookings WHERE user_id IN (?, ?)").params(alice, bob).update();
+		db.sql("DELETE FROM showtimes WHERE movie_id IN (SELECT id FROM movies WHERE title LIKE 'diary-test %')").update();
+		db.sql("DELETE FROM movies WHERE title LIKE 'diary-test %'").update();
+		db.sql("DELETE FROM halls WHERE name = 'diary-test no seats'").update();
 	}
 
 	@Test
@@ -76,6 +83,135 @@ class DiaryTests extends BookingTestBase {
 		long event = insert("INSERT INTO events (title, description, hall_id, starts_at) VALUES ('diary-test', 'x', %d, '%s')".formatted(hall, START));
 		db.sql("UPDATE movies SET event_id = ? WHERE id = ?").params(event, movie).update();
 		calendar(alice, START, START.plusSeconds(1)).andExpect(jsonPath("$[*].kind", contains("EVENT")));
+	}
+
+	// Subscription
+
+	@Test
+	void theSubscriptionLinkIsPrivateAndCanBeRevoked() throws Exception {
+		Instant start = Instant.now().plus(3, ChronoUnit.DAYS).truncatedTo(ChronoUnit.HOURS);
+		showingStartsAt(start);
+		long paid = insertBooking(alice, "PAID");
+		db.sql("UPDATE bookings SET pickup_code = 'DIARY1' WHERE id = ?").param(paid).update();
+		insertBooking(alice, "HELD");
+		long hire = insertHire(alice, "APPROVED", start.plus(1, ChronoUnit.DAYS));
+		insertHire(alice, "PENDING", start.plus(2, ChronoUnit.DAYS));
+
+		mvc.perform(request(HttpMethod.POST, "/api/me/calendar-link")).andExpect(status().isUnauthorized());
+		mvc.perform(get("/api/me/calendar-link").with(user(alice))).andExpect(jsonPath("$.path").value(nullValue()));
+		String path = newLink(alice);
+		mvc.perform(get("/api/me/calendar-link").with(user(alice))).andExpect(jsonPath("$.path").value(path));
+		mvc.perform(get("/api/me/calendar-link").with(user(bob))).andExpect(jsonPath("$.path").value(nullValue()));
+
+		// No login: calendar apps have none
+		String file = mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().contentType("text/calendar;charset=UTF-8"))
+			.andReturn().getResponse().getContentAsString();
+		assertThat(file).contains("UID:booking-" + paid + "@cinemako", "SUMMARY:hold-test", "UID:hire-" + hire + "@cinemako", "SUMMARY:Private hire",
+				"X-WR-CALNAME:CinemaKo");
+		assertThat(file.split("BEGIN:VEVENT")).hasSize(3);
+		assertThat(file).doesNotContain("DIARY1", "hold-alice");
+
+		assertThat(mvc.perform(get(newLink(bob))).andReturn().getResponse().getContentAsString()).doesNotContain("VEVENT");
+		mvc.perform(get("/api/calendar/" + "x".repeat(43) + ".ics")).andExpect(status().isNotFound());
+
+		String second = newLink(alice);
+		mvc.perform(get(path)).andExpect(status().isNotFound());
+		mvc.perform(get(second)).andExpect(status().isOk());
+		mvc.perform(request(HttpMethod.DELETE, "/api/me/calendar-link").with(user(alice))).andExpect(status().isNoContent());
+		mvc.perform(get(second)).andExpect(status().isNotFound());
+
+		String last = newLink(alice);
+		events.publishEvent(new AccountDeleted(alice));
+		mvc.perform(get(last)).andExpect(status().isNotFound());
+	}
+
+	// "You're free"
+
+	@Test
+	void suggestionsAreForFreeEveningsInTheGenresWatchedMost() throws Exception {
+		mvc.perform(get("/api/me/suggestions")).andExpect(status().isUnauthorized());
+		seen("Diary-A", 2);
+		seen("Diary-B", 1);
+		long onMonday = showing("Diary-B", 1, 20);
+		suggestions(bob).andExpect(jsonPath("$", empty())); // nothing watched yet
+		suggestions(alice).andExpect(jsonPath("$[*].showtimeId", contains((int) onMonday))).andExpect(jsonPath("$[0].genre").value("Diary-B"));
+
+		long better = showing("Diary-A", 1, 21); // the same evening, a genre she watches more
+		suggestions(alice).andExpect(jsonPath("$[*].showtimeId", contains((int) better)));
+
+		showing("Diary-A", 2, 15); // the afternoon
+		showing("Diary-C", 2, 22); // a genre she never watched
+		showing("Diary-A", 9, 20); // too far away
+		long full = showing("Diary-A", 2, 20);
+		db.sql("UPDATE showtimes SET hall_id = ? WHERE id = ?").params(insert("INSERT INTO halls (name) VALUES ('diary-test no seats')"), full).update();
+		suggestions(alice).andExpect(jsonPath("$[*].showtimeId", contains((int) better)));
+
+		long third = showing("Diary-B", 3, 19);
+		long fourth = showing("Diary-A", 4, 19);
+		long fifth = showing("Diary-A", 5, 19);
+		// At most three, the favourite genre first, and in the order of the days
+		suggestions(alice).andExpect(jsonPath("$[*].showtimeId", contains((int) better, (int) fourth, (int) fifth)));
+
+		// A booking that afternoon leaves the evening free, one that runs into it doesn't
+		showingStartsAt(local(4, 13));
+		long plan = insertBooking(alice, "PAID");
+		suggestions(alice).andExpect(jsonPath("$[*].showtimeId", contains((int) better, (int) fourth, (int) fifth)));
+		showingStartsAt(local(4, 16));
+		suggestions(alice).andExpect(jsonPath("$[*].showtimeId", contains((int) better, (int) third, (int) fifth)));
+		db.sql("UPDATE bookings SET status = 'CANCELLED' WHERE id = ?").param(plan).update();
+		insertHire(alice, "APPROVED", local(5, 22));
+		suggestions(alice).andExpect(jsonPath("$[*].showtimeId", contains((int) better, (int) third, (int) fourth)));
+	}
+
+	@Test
+	void filmsTheyHaveSeenComeAfterNewOnes() throws Exception {
+		seen("Diary-A", 1);
+		long seenFilm = db.sql("SELECT s.movie_id FROM bookings b JOIN showtimes s ON s.id = b.showtime_id WHERE b.user_id = ?").param(alice).query(Long.class).single();
+		long again = insert("INSERT INTO showtimes (movie_id, hall_id, starts_at, base_price) VALUES (%d, %d, '%s', 10)".formatted(seenFilm, hall, local(1, 18)));
+		suggestions(alice).andExpect(jsonPath("$[*].showtimeId", contains((int) again)));
+		long fresh = showing("Diary-A", 1, 20);
+		suggestions(alice).andExpect(jsonPath("$[*].showtimeId", contains((int) fresh)));
+	}
+
+	@Test
+	void aFilmIsSuggestedAgainOnlyToFillUpAndNeverWhenTheyHaveATicket() throws Exception {
+		seen("Diary-A", 1);
+		long first = showing("Diary-A", 1, 20);
+		long film = db.sql("SELECT movie_id FROM showtimes WHERE id = ?").param(first).query(Long.class).single();
+		String again = "INSERT INTO showtimes (movie_id, hall_id, starts_at, base_price) VALUES (%d, %d, '%s', 10)";
+		long second = insert(again.formatted(film, hall, local(2, 20)));
+		long third = insert(again.formatted(film, hall, local(3, 20)));
+		suggestions(alice).andExpect(jsonPath("$[*].showtimeId", contains((int) first, (int) second, (int) third)));
+		long other = showing("Diary-A", 4, 20);
+		suggestions(alice).andExpect(jsonPath("$[*].showtimeId", contains((int) first, (int) second, (int) other)));
+		db.sql("UPDATE showtimes SET starts_at = starts_at + INTERVAL '20 days' WHERE id = ?").param(other).update();
+		insert("INSERT INTO bookings (user_id, showtime_id, status, total) VALUES (%d, %d, 'PAID', 10)".formatted(alice, first));
+		suggestions(alice).andExpect(jsonPath("$", empty()));
+	}
+
+	private String newLink(long user) throws Exception {
+		return JsonPath.read(mvc.perform(request(HttpMethod.POST, "/api/me/calendar-link").with(user(user))).andExpect(status().isOk())
+			.andReturn().getResponse().getContentAsString(), "$.path");
+	}
+
+	private ResultActions suggestions(long user) throws Exception {
+		return mvc.perform(get("/api/me/suggestions").with(user(user))).andExpect(status().isOk());
+	}
+
+	/** Alice saw this many films of the genre, long ago. */
+	private void seen(String genre, int films) {
+		for (int i = 1; i <= films; i++) {
+			insert("INSERT INTO bookings (user_id, showtime_id, status, total) VALUES (%d, %d, 'PAID', 10)".formatted(alice, showing(genre, -10 * i, genre.endsWith("A") ? 18 : 20)));
+		}
+	}
+
+	private long showing(String genre, int days, int hour) {
+		long film = insert("INSERT INTO movies (title, description, genre, duration_minutes) VALUES ('diary-test %s', 'x', '%s', 90)".formatted(genre, genre));
+		return insert("INSERT INTO showtimes (movie_id, hall_id, starts_at, base_price) VALUES (%d, %d, '%s', 10)".formatted(film, hall, local(days, hour)));
+	}
+
+	private static Instant local(int days, int hour) {
+		return LocalDate.now(Formats.ZONE).plusDays(days).atTime(hour, 0).atZone(Formats.ZONE).toInstant();
 	}
 
 	@Test

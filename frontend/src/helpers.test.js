@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import { addDays, addMonths, BADGES, dayKey, initials, monthDays, parseDay, recap, splitBookings, startsIn, ticketsThisWeek, tierOf } from './diary.js'
 import { customerName, formatCountdown, formatDate, formatDuration, formatRange, formatTime, matchesTitle, price, stillUrl, toLocalInput, youtubeId } from './format.js'
 import { strength } from './password.js'
-import { bestAvailable, curve, facing, seatState, toggleSeat } from './seats.js'
+import { dominantColours } from './foil.js'
+import { byMood, MOODS } from './moods.js'
+import { bestAvailable, curve, facing, seatState, toggleSeat, withLive } from './seats.js'
 import { layoutWeek, monday } from './schedule.js'
 import { changeQuantity, orderOf, snackNames } from './snacks.js'
 import { loadLanguage } from './i18n.js'
@@ -208,4 +210,35 @@ test('member tiers and initials', () => {
     { name: 'Silver', next: { name: 'Gold', left: 10 } }, { name: 'Silver', next: { name: 'Gold', left: 1 } }, { name: 'Gold', next: null }])
   const email = 'sami@example.com'
   assert.deepEqual([{ name: 'Leila Ben Salah', email }, { name: ' amine ', email }, { name: null, email }].map(initials), ['LS', 'A', 'S'])
+})
+
+test('the mood filter keeps the films for that mood, on show or coming soon', () => {
+  const film = (id, ...moods) => ({ id, moods })
+  const programme = { nowShowing: [film(1, 'CRY', 'DATE_NIGHT'), film(2, 'LAUGH'), film(3)], comingSoon: [film(4, 'CRY'), { id: 5 }] }
+  const ids = (mood) => Object.values(byMood(programme, mood)).map((films) => films.map(({ id }) => id))
+  assert.deepEqual(ids('CRY'), [[1], [4]])
+  assert.deepEqual(ids('LAUGH'), [[2], []])
+  assert.deepEqual(ids('FAMILY'), [[], []])
+  // What someone typed in the address
+  for (const none of [null, '', 'cry', 'toString']) assert.equal(byMood(programme, none), programme)
+  assert.equal(byMood(undefined, 'CRY'), undefined)
+  assert.deepEqual(Object.keys(MOODS), ['DATE_NIGHT', 'FAMILY', 'THRILL', 'LAUGH', 'CRY'])
+})
+
+test('live messages replace every status', () => {
+  const seats = [{ id: 1, status: 'FREE', x: 4 }, { id: 2, status: 'HELD' }, { id: 3, status: 'BOOKED' }, { id: 4, status: 'HELD' }]
+  assert.deepEqual(withLive(seats, { held: [1], booked: [4] }), [{ id: 1, status: 'HELD', x: 4 }, { id: 2, status: 'FREE' }, { id: 3, status: 'FREE' }, { id: 4, status: 'BOOKED' }])
+  assert.equal(withLive(seats, null), seats)
+  assert.equal(withLive(undefined, { held: [], booked: [] }), undefined)
+})
+
+test('the colours of a ticket are the strongest two of the poster', () => {
+  const pixels = (...groups) => groups.flatMap(([count, ...rgb]) => Array.from({ length: count }, () => [...rgb, 255]).flat())
+  const hues = (...groups) => dominantColours(pixels(...groups)).map(({ h }) => h)
+  // Mostly black and white, some orange, a little blue
+  assert.deepEqual(hues([500, 5, 5, 5], [300, 250, 250, 250], [60, 255, 128, 0], [20, 0, 64, 255]), [30, 225])
+  // Red lies on both sides of 0 degrees, and a second red isn't a second colour
+  assert.deepEqual(hues([40, 255, 0, 10], [10, 255, 20, 0]), [358, 43])
+  // Nothing but greys: the colours of the house
+  assert.deepEqual(hues([100, 90, 90, 90]), [355, 40])
 })

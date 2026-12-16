@@ -11,6 +11,7 @@ import Status, { Empty } from '../../components/Status.jsx'
 import { customerName, formatDate, formatDuration, formatRange, formatShort, price, REQUEST_STATUS, STATUS_NAMES, toLocalInput } from '../../format.js'
 import { useAction, useFetch } from '../../hooks.js'
 import { comma, mark, stored } from '../../i18n.js'
+import { MOODS } from '../../moods.js'
 import { toast } from '../../toast.js'
 import Decision from './Decision.jsx'
 
@@ -33,6 +34,7 @@ export function Movies() {
         { name: 'description', label: t('Description'), type: 'textarea', maxLength: 5000, required: true },
         { name: 'genre', label: t('Genre'), maxLength: 50, required: true },
         { name: 'durationMinutes', label: t('Length in minutes'), type: 'number', min: 1, max: 600, required: true, parse: Number },
+        { name: 'moods', label: t('Moods'), type: 'checks', options: Object.entries(MOODS).map(([mood, [name]]) => [mood, t(name)]), hint: t('For the mood filter on the films page') },
         { name: 'trailerUrl', label: t('Trailer link (optional)'), type: 'url', pattern: 'https://.*', maxLength: 500, hint: t('A YouTube link starting with https://'), parse: optional },
         { name: 'posterUrl', label: t('Poster link (optional)'), type: 'url', pattern: 'https://.*', maxLength: 500, hint: t('Left empty, the TMDB poster is used'), parse: optional },
         { name: 'releaseDate', label: t('In the cinema from (optional)'), type: 'date', hint: t('Shown under “Coming soon” until there are showtimes'), parse: optional },
@@ -115,6 +117,67 @@ export function Snacks() {
   )
 }
 
+export function Codes() {
+  return (
+    <Editor
+      path="/admin/promo-codes" title={t('Promo codes')} icon="gift" nameOf={(c) => c.code}
+      columns={[
+        { label: t('Code'), value: (c) => c.code, show: (c) => <strong>{c.code}</strong> },
+        { label: t('Discount'), value: (c) => c.percent ?? c.amount, text: (c) => (c.percent ? `${c.percent} %` : price(c.amount)) },
+        { label: t('Last day'), value: (c) => c.expiresOn, text: (c) => (c.expiresOn ? formatDate(c.expiresOn) : t('No limit')) },
+        { label: t('Used'), value: (c) => c.uses, text: (c) => (c.maxUses ? `${c.uses} / ${c.maxUses}` : c.uses) },
+      ]}
+      fields={[
+        { name: 'code', label: t('Code'), pattern: '[A-Za-z0-9\\-]{3,20}', maxLength: 20, required: true, hint: t('3 to 20 letters, digits or hyphens') },
+        { name: 'percent', label: t('Percent off'), type: 'number', min: 1, max: 100, step: 1, hint: t('Fill in this one or the next'), parse: optionalNumber },
+        { name: 'amount', label: t('Amount off'), type: 'number', min: 0.01, max: 9999, step: 0.01, parse: optionalNumber },
+        { name: 'expiresOn', label: t('Last day (optional)'), type: 'date', parse: optional },
+        { name: 'maxUses', label: t('How many bookings can use it (optional)'), type: 'number', min: 1, step: 1, parse: optionalNumber },
+      ]}
+    />
+  )
+}
+
+const ROLES = { CUSTOMER: mark('Customer'), STAFF: mark('Staff'), ADMIN: mark('Admin') }
+
+export function People() {
+  const people = useFetch('/admin/users')
+  const [changing, setChanging] = useState(null)
+  const isStaff = changing?.role === 'STAFF'
+  const change = useAction(async () => {
+    await api(`/admin/users/${changing.id}/staff`, { method: 'PUT', body: { staff: !isStaff } })
+    toast(isStaff ? t('{{email}} is a customer again.', changing) : t('{{email}} is staff now.', changing))
+    setChanging(null)
+    people.reload()
+  })
+  return (
+    <>
+      <h1>{t('People')}</h1>
+      <p className="quiet">{t('Staff can scan tickets and hand out snacks, nothing else.')}</p>
+      <DataTable list={people} name={t('People')}
+        empty={<Empty icon="user" title={t('Nothing here yet')} />}
+        columns={[
+          { label: t('Email'), long: true, value: (p) => p.email, show: (p) => <strong>{p.email}</strong> },
+          { label: t('Name'), value: (p) => p.name },
+          { label: t('Role'), value: (p) => t(ROLES[p.role]) },
+          { label: t('Email confirmed'), value: (p) => (p.emailVerified ? t('Yes') : t('No')) },
+        ]}
+        actions={(person) => person.role !== 'ADMIN' && (
+          <Button aria-label={`${person.role === 'STAFF' ? t('Remove from staff') : t('Make staff')}: ${person.email}`} onClick={() => setChanging(person)}>
+            {person.role === 'STAFF' ? t('Remove from staff') : t('Make staff')}
+          </Button>
+        )} />
+      {changing && (
+        <ConfirmDialog title={isStaff ? t('Remove from staff?') : t('Make this person staff?')} action={isStaff ? t('Remove from staff') : t('Make staff')}
+          busy={change.busy} error={change.error} onConfirm={change.run} onClose={() => setChanging(null)}>
+          <p><strong>{changing.email}</strong></p>
+          <p>{t('They are logged out everywhere, and have the new role when they log in again.')}</p>
+        </ConfirmDialog>
+      )}
+    </>
+  )
+}
+
 export function Reviews() {
   const reviews = useFetch('/admin/reviews')
   const toggle = useAction(async (review) => {
@@ -153,7 +216,7 @@ function Editor({ path, title, icon, nameOf, columns, startSort, fields }) {
   const [deleting, setDeleting] = useState(null)
 
   const save = useAction(async (form) => {
-    const body = Object.fromEntries(fields.map(({ name, parse = (v) => v }) => [name, parse(form.get(name))]))
+    const body = Object.fromEntries(fields.map(({ name, type, parse = (v) => v }) => [name, type === 'checks' ? form.getAll(name) : parse(form.get(name))]))
     await api(editing.id ? `${path}/${editing.id}` : path, { method: editing.id ? 'PUT' : 'POST', body })
     toast(t('Your changes are saved.'))
     setEditing(null)

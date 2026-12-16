@@ -25,7 +25,7 @@ const GOLD = new THREE.Color('#ffb62e').multiplyScalar(4) // brighter than white
 export default function Hall3D({ seats, selectedIds, mineLabels, locked, onToggle, movie, viewSeat, onTooSlow }) {
   const [hovered, setHovered] = useState(null)
   const [fine, setFine] = useState(true) // shadows, bloom and sharp pixels; dropped when frames come too slowly
-  const hall = useMemo(() => measure(seats), [seats])
+  const hall = useHall(seats)
   const view = { seats, selectedIds, mineLabels, hoveredId: hovered?.id }
 
   function choose(seat) {
@@ -57,10 +57,50 @@ export default function Hall3D({ seats, selectedIds, mineLabels, locked, onToggl
   )
 }
 
+/** Only what you see from one seat, small and plain: no shadows, no bloom, nothing to click. */
+export function SeatView({ seats, selectedIds, mineLabels, movie, seat }) {
+  const hall = useHall(seats)
+  const view = { seats, selectedIds, mineLabels }
+  return (
+    <Canvas frameloop="demand" dpr={[1, 1.5]} camera={{ fov: 62, near: 0.05, far: 90 }}>
+      <color attach="background" args={['#050303']} />
+      <Lights hall={hall} />
+      <Screen hall={hall} picture={backdropUrl(movie)} />
+      <Room hall={hall} />
+      {SHAPES.map((shape) => <SeatGroup key={shape.name} shape={shape} view={view} />)}
+      <SeatCamera hall={hall} seat={seat} />
+    </Canvas>
+  )
+}
+
+/** Moves over to the seat in a moment, so neighbouring seats feel like one hall. */
+function SeatCamera({ hall, seat }) {
+  const { camera, invalidate } = useThree()
+  const started = useRef(false)
+  const eyes = useMemo(() => eyesAt(seat), [seat])
+  useEffect(() => invalidate(), [eyes, invalidate])
+  useFrame((_, delta) => {
+    const jump = !started.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    started.current = true
+    camera.position.lerp(eyes, jump ? 1 : 1 - Math.exp(-Math.min(delta, 0.05) * 14))
+    camera.lookAt(0, hall.screenY, 0)
+    if (camera.position.distanceTo(eyes) > 0.01) invalidate()
+  })
+  return null
+}
+
+const eyesAt = (seat) => new THREE.Vector3(seat.x, seat.y + EYE_HEIGHT, seat.z - curve(seat.x))
+
 /** Nothing that casts a shadow ever moves. */
 function drawShadowsOnce({ gl }) {
   gl.shadowMap.autoUpdate = false
   gl.shadowMap.needsUpdate = true
+}
+
+/** The seats are new objects whenever one is taken, but the room around them only changes with the hall. */
+function useHall(seats) {
+  // oxlint-disable-next-line react/exhaustive-deps
+  return useMemo(() => measure(seats), [seats[0].id, seats.length])
 }
 
 function measure(seats) {
@@ -427,7 +467,7 @@ function CameraRig({ hall, viewSeat }) {
     const middle = new THREE.Vector3(0, hall.top * 0.4, hall.depth * 0.5)
     const back = Math.max(1, 1.05 / aspect) // further away on narrow screens
     const to = viewSeat
-      ? new THREE.Vector3(viewSeat.x, viewSeat.y + EYE_HEIGHT, viewSeat.z - curve(viewSeat.x))
+      ? eyesAt(viewSeat)
       : middle.clone().add(new THREE.Vector3(hall.halfWidth * 0.55, hall.top + hall.depth * 0.42, hall.depth * 0.95).multiplyScalar(back))
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!started.current) {

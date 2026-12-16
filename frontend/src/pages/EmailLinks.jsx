@@ -65,28 +65,34 @@ export function ResetPassword() {
   )
 }
 
-/** Needs a click, because some mail programs open every link to check it. */
-export function ConfirmEmail() {
+/** The link after registering. */
+export const VerifyEmail = () => (
+  <LinkButton path="/auth/verify-email" title={t('Confirm your email')} button={t('Confirm my address')}
+    about={t('One click, and you can book.')} then={{ title: t('Your email is confirmed'), about: t('You can book your seats now. Your tickets and invoices will arrive at this address.'), to: '/movies', link: t('See what’s showing') }} />
+)
+
+/** The link after asking for another address in the settings. */
+export const ConfirmEmail = () => (
+  <LinkButton path="/auth/confirm-email" title={t('Confirm your new email')} button={t('Use this address')}
+    about={t('From then on you log in with this address, and your tickets are sent there.')}
+    then={{ title: t('Your new email is confirmed'), about: t('Use it from now on to log in. Tickets and invoices go there too.'), to: '/me/settings', link: t('Go to my settings') }} />
+)
+
+/** Needs a click, because some mail programs open every link to check it. then is what the page shows afterwards. */
+function LinkButton({ path, title, about, button, then }) {
   const token = useLinkToken()
   const [done, setDone] = useState(false)
   const confirm = useAction(async () => {
-    await api('/auth/confirm-email', { method: 'POST', body: { token } })
+    await api(path, { method: 'POST', body: { token } })
     setDone(true)
   })
-  if (done) {
-    return (
-      <Card title={t('Your new email is confirmed')}>
-        <p role="status">{t('Use it from now on to log in. Tickets and invoices go there too.')}</p>
-        <ButtonLink className="primary" to="/me/settings">{t('Go to my settings')}</ButtonLink>
-      </Card>
-    )
-  }
+  if (done) return <Card title={then.title}><p role="status">{then.about}</p><ButtonLink className="primary" to={then.to}>{then.link}</ButtonLink></Card>
   if (!token) return <BadLink />
   return (
-    <Card title={t('Confirm your new email')}>
-      <p>{t('From then on you log in with this address, and your tickets are sent there.')}</p>
+    <Card title={title}>
+      <p>{about}</p>
       {confirm.error && <p className="notice error" role="alert">{confirm.error}</p>}
-      <Button className="primary" disabled={confirm.busy} onClick={confirm.run}>{t('Use this address')}</Button>
+      <Button className="primary" disabled={confirm.busy} onClick={confirm.run}>{button}</Button>
     </Card>
   )
 }

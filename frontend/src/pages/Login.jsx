@@ -22,7 +22,7 @@ export default function Login({ isNew = false }) {
   const submit = useAction(async (form) => {
     const body = { email: form.get('email'), password: form.get('password'), ...(isNew && { language: i18next.language, theme: localStorage.getItem('theme') }) }
     setToken((await api(isNew ? '/auth/register' : '/auth/login', { method: 'POST', body })).token)
-    toast(isNew ? t('Welcome to CinemaKo. Your account is ready.') : t('You’re logged in.'))
+    toast(isNew ? t('Welcome to CinemaKo. Open the link in our email to start booking.') : t('You’re logged in.'))
     // They pressed a heart before logging in
     if (state?.saveId) saveFilm(state.saveId, true)
   })

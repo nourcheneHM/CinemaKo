@@ -11,6 +11,7 @@ import PasswordInput from '../../components/PasswordInput.jsx'
 import Status from '../../components/Status.jsx'
 import { useAction } from '../../hooks.js'
 import { LANGUAGES, mark } from '../../i18n.js'
+import { forgetTickets } from '../../offline.js'
 import { changePreferences, useTheme } from '../../preferences.js'
 import { toast } from '../../toast.js'
 
@@ -93,6 +94,7 @@ function Display() {
 
 /** Every login has just ended on the server. RequireLogin then shows the login page. */
 function leave(message) {
+  forgetTickets()
   setToken(null)
   toast(message)
 }

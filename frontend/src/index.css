@@ -1,6 +1,6 @@
 /* Velvet and brass: a dark house, red for what you can press, gold only for what is yours or happening now.
    Spacing is always a multiple of 8px (0.5rem). */
-:root, .hero, .film-hero, .quick-book, .hire-band, .poster, .plan-front, .hall-3d, .hall-hint, .leave-seat, .trailer-dialog, .film-card-top .heart {
+:root, .hero, .film-hero, .quick-book, .hire-band, .poster, .plan-front, .hall-3d, .hall-hint, .leave-seat, .trailer-dialog, .film-card-top .heart, .intro, .seat-preview {
   --house: #090505;
   --raised: #170e0e;
   --line: #3b2624;
@@ -46,6 +46,7 @@
   --heat-low: #6a2f3e;
   --heat-high: #ffa3b3;
   --standard: #b02534;
+  --beam: #fff3d6;
   --vip: #8a55c2;
   --couple: #cf6a7d;
   --wheelchair: #4f86c4;
@@ -677,8 +678,9 @@ input:hover, select:hover, textarea:hover { border-color: var(--text); }
 .is-narrow .member-top { justify-content: center; padding-inline-start: 0; }
 .is-narrow .member-name { display: none; }
 .member-main { --gutter: clamp(1rem, 3vw, 3rem); display: grid; gap: 2rem; align-content: start; min-width: 0; padding: 2rem var(--gutter) 4rem; }
-.member-main > * { min-width: 0; }
-.member-main > :is(section, div) > h2 { margin-bottom: 1rem; }
+.side-page { display: grid; gap: inherit; align-content: start; min-width: 0; }
+.side-page > * { min-width: 0; }
+.member-main .side-page > :is(section, div) > h2 { margin-bottom: 1rem; }
 .hire-new { justify-self: start; }
 .admin-main { display: grid; gap: 1.5rem; align-content: start; min-width: 0; padding: 2rem clamp(1rem, 3vw, 3rem) 4rem; }
 .admin-main h1 { font-size: 2rem; }
@@ -892,7 +894,7 @@ td strong { font-weight: 650; }
   .row-actions .button { flex: 1; margin: 0.5rem 0 0; }
 }
 /* My cinema week: posters with a paper ticket stub, which is torn off when the film starts. The back is the same paper. */
-.calendar { container-type: inline-size; display: grid; gap: 2rem; }
+.calendar { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
 .calendar-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
 .calendar-head h2 { margin-inline-end: auto; font-size: clamp(2.5rem, 5vw, 4rem); }
 .calendar-tools { display: flex; gap: 0.5rem; }
@@ -1028,6 +1030,63 @@ td strong { font-weight: 650; }
 [dir='rtl'] .password input { padding-inline: 3.5rem 1rem; }
 :is(.seat-scroller, .heat-map, .hall-3d canvas) { direction: ltr; }
 
+/* From one page to the next: the old one leaves quickly, the new one rises. The bars stay where they are. */
+.site-header { view-transition-name: site-header; }
+.tab-bar { view-transition-name: tab-bar; }
+.toasts { view-transition-name: toasts; }
+::view-transition-group(site-header), ::view-transition-group(tab-bar), ::view-transition-group(toasts) { z-index: 10; }
+::view-transition-old(.page) { animation: leave 0.12s ease-in both; }
+::view-transition-new(.page) { animation: rise 0.28s 0.08s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+::view-transition-group(.film) { animation-duration: 0.42s; animation-timing-function: cubic-bezier(0.3, 0.7, 0.1, 1); }
+@keyframes leave { to { opacity: 0; } }
+
+/* The projector starts: the beam turns from left to right around a point above the screen, and the name stays lit behind it */
+@property --sweep { syntax: '<angle>'; inherits: true; initial-value: 250deg; }
+.intro { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: var(--house); animation: sweep 1.5s 0.25s cubic-bezier(0.45, 0.05, 0.4, 1) both, intro-end 0.5s 2.3s ease-in both; }
+.intro-name { position: absolute; inset: 0; display: grid; place-items: center; max-width: none; direction: ltr; font-size: clamp(5rem, 21vw, 19rem); color: var(--text); mask: conic-gradient(from var(--sweep) at 50% -12%, #000 170deg, transparent 180deg 352deg, #000); }
+.intro-name b { font-weight: inherit; color: var(--gold); }
+.intro-beam { position: absolute; inset: 0; background: conic-gradient(from calc(var(--sweep) - 11deg) at 50% -12%, transparent, rgb(from var(--beam) r g b / 0.5) 10deg, rgb(from var(--beam) r g b / 0.62) 11deg, rgb(from var(--beam) r g b / 0.5) 12deg, transparent 22deg); mask: linear-gradient(#000, rgb(0 0 0 / 0.35)); }
+.intro .button { position: absolute; inset-inline-end: var(--gutter); bottom: 2rem; }
+@keyframes sweep { to { --sweep: 95deg; } }
+@keyframes intro-end { to { opacity: 0; visibility: hidden; } }
+
+.viewers { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; color: var(--quiet); }
+.viewers .icon { width: 1.25rem; height: 1.25rem; }
+
+/* What you would see from the seat under the pointer */
+.seat-preview { position: absolute; z-index: 3; width: 16rem; overflow: hidden; border: 1px solid var(--edge); border-radius: 8px; background: var(--raised); box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 0.6); translate: -50% -100%; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.15s, visibility 0.15s; }
+.seat-preview.is-below { translate: -50% 0; }
+.seat-preview.is-shown { opacity: 1; visibility: visible; }
+.seat-preview-picture { position: relative; aspect-ratio: 16 / 9; background: var(--house); }
+.seat-preview .backdrop { height: 100%; }
+.seat-preview p { padding: 0.25rem 0.75rem; color: var(--text); font-size: 0.9375rem; font-weight: 600; text-align: center; }
+/* Under a finger it would be hidden, so it has a fixed place in the corner */
+@media (hover: none) {
+  .seat-preview, .seat-preview.is-below { inset: 0.5rem 0.5rem auto auto !important; width: 11rem; translate: none; }
+}
+
+.moods { position: relative; display: grid; gap: 1rem; }
+.moods h2 { font-size: 1.125rem; letter-spacing: 0; }
+.moods > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.mood { padding-inline: 1rem; }
+.mood .icon { width: 1.25rem; height: 1.25rem; }
+.mood[aria-pressed='true'] { border-color: var(--text); background: var(--text); color: var(--house); }
+.checks { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; padding: 0; border: 0; }
+.checks legend { margin-bottom: 0.5rem; padding: 0; font-weight: 600; }
+.checks label { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; }
+.checks input { width: 1.25rem; height: 1.25rem; min-height: 0; accent-color: var(--red); }
+.checks small { flex-basis: 100%; }
+
+/* The souvenir: a picture, with foil that catches the light in the colours of the film */
+.foil-ticket { display: grid; grid-template-columns: minmax(0, 36rem) minmax(0, 18rem); gap: 1.5rem 3rem; align-items: center; margin: 0; perspective: 70rem; }
+div.foil-ticket::before { content: ''; aspect-ratio: 2; }
+.foil-card { position: relative; filter: drop-shadow(0 1rem 1.5rem rgb(0 0 0 / calc(0.6 * var(--dim)))); transform: rotateX(calc((0.5 - var(--y, 0.5)) * 14deg)) rotateY(calc((var(--x, 0.5) - 0.5) * 18deg)); transition: transform 0.15s ease-out; animation: foil-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.foil-card img { width: 100%; height: auto; }
+.foil { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 38%, var(--foil-1) 46%, var(--beam) 50%, var(--foil-2) 54%, transparent 62%) calc(100% - var(--x, 0) * 100%) 0 / 300% 100%; mask: var(--shape) 0 0 / 100% 100%; mix-blend-mode: color-dodge; opacity: 0.6; transition: background-position 0.15s ease-out; animation: glint 1.6s 0.7s ease-in-out backwards; }
+.foil-ticket figcaption { display: grid; gap: 1rem; justify-items: start; }
+@keyframes foil-in { from { opacity: 0; rotate: y -75deg; scale: 0.9; } }
+@keyframes glint { from { background-position: 0 0; } to { background-position: 100% 0; } }
+
 /* The space the calendar has, because the sidebar can be wide or narrow */
 @container (max-width: 56rem) {
   .my-week { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
@@ -1047,6 +1106,7 @@ td strong { font-weight: 650; }
   .suggestion .poster-title { display: none; }
 }
 @media (max-width: 40rem) {
+  .foil-ticket { grid-template-columns: minmax(0, 1fr); }
   .calendar-head h2 { flex-basis: 100%; }
   .calendar-head { gap: 1rem 0.5rem; }
   .calendar-head .switch { margin-inline-start: auto; }
@@ -1059,5 +1119,26 @@ td strong { font-weight: 650; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; transition: none !important; }
 }
+
+/* Above every page: offline, or an unconfirmed email */
+.site-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1rem; max-width: none; padding: 0.5rem var(--gutter); background: var(--notice); font-size: 0.9375rem; text-align: center; overflow-wrap: anywhere; }
+
+/* Promo codes and gift cards */
+.codes { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; }
+.codes .field { flex: 1 1 12rem; width: auto; max-width: 20rem; }
+.codes input { text-transform: uppercase; }
+.codes .notice { flex-basis: 100%; }
+.paid-with li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; }
+.amounts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.stack { display: grid; gap: 2rem; align-content: start; }
+.bought li { display: flex; flex-wrap: wrap; gap: 0 1rem; padding: 1rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.bought li > :nth-child(2) { flex: 1; }
+
+/* "You're free" */
+.calendar > section > h2, .stack > section > h2 { margin-bottom: 1rem; }
+.calendar > .button { justify-self: start; }
+.free-evenings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.5rem; max-width: 72rem; }
+.free-evenings .suggestion { grid-template-columns: 6rem minmax(0, 1fr); align-items: center; }
+.free-evenings .suggestion .poster { opacity: 1; }

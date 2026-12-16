@@ -39,6 +39,7 @@ class AccountTests extends BookingTestBase {
 	private static final String NEW_PASSWORD = "battery staple 9";
 	private static final String RESET = "Choose a new password";
 	private static final String CONFIRM = "Confirm your new email address";
+	private static final String WELCOME = "Welcome to CinemaKo";
 	private static final String CHANGED = "Your password was changed";
 	private static int ips;
 
@@ -103,6 +104,111 @@ class AccountTests extends BookingTestBase {
 		String arabic = token(call("POST", "/api/auth/register", null,
 				Map.of("email", "acct-test-ar@test.local", "password", PASSWORD, "language", "ar", "theme", "light")));
 		call("GET", "/api/me", arabic, Map.of()).andExpect(jsonPath("$.language").value("ar")).andExpect(jsonPath("$.theme").value("light"));
+	}
+
+	// Confirming the address
+
+	@Test
+	void newAccountsConfirmTheirAddressWithTheLinkInTheWelcomeEmail() throws Exception {
+		String fresh = token(call("POST", "/api/auth/register", null, Map.of("email", NEW_EMAIL, "password", PASSWORD, "language", "en")));
+		call("GET", "/api/me", fresh, Map.of()).andExpect(jsonPath("$.emailVerified").value(false));
+		assertThat(book(fresh)).isEqualTo(403);
+
+		assertThat(mail.await(NEW_EMAIL, WELCOME, "#").text()).contains("/verify-email#");
+		// Another link so soon would only fill the inbox
+		call("POST", "/api/me/verify-email", fresh, Map.of()).andExpect(status().isNoContent());
+		mail.assertCount(1, NEW_EMAIL, WELCOME, "");
+
+		String first = linkToken(NEW_EMAIL, WELCOME);
+		db.sql("UPDATE account_tokens SET expires_at = now() + interval '28 minutes' WHERE purpose = 'VERIFY_EMAIL'").update();
+		mail.clear();
+		call("POST", "/api/me/verify-email", fresh, Map.of()).andExpect(status().isNoContent());
+		String second = linkToken(NEW_EMAIL, WELCOME);
+		verifyEmail(first).andExpect(status().isBadRequest()); // replaced by the second
+		verifyEmail("nonsense").andExpect(status().isBadRequest());
+		reset(second, NEW_PASSWORD).andExpect(status().isBadRequest()); // only good for this
+		verifyEmail(second).andExpect(status().isNoContent());
+		verifyEmail(second).andExpect(status().isBadRequest());
+		call("GET", "/api/me", fresh, Map.of()).andExpect(jsonPath("$.emailVerified").value(true));
+		assertThat(book(fresh)).isEqualTo(201);
+
+		mail.clear();
+		call("POST", "/api/me/verify-email", fresh, Map.of()).andExpect(status().isNoContent());
+		mail.assertCount(0, NEW_EMAIL, WELCOME, "");
+		call("POST", "/api/me/verify-email", null, Map.of()).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void anExpiredLinkDoesNotConfirm() throws Exception {
+		db.sql("UPDATE users SET email_verified = FALSE WHERE id = ?").param(alice).update();
+		call("POST", "/api/me/verify-email", token, Map.of());
+		String link = linkToken(ALICE, WELCOME);
+		db.sql("UPDATE account_tokens SET expires_at = now() - interval '1 second' WHERE user_id = ?").param(alice).update();
+		verifyEmail(link).andExpect(status().isBadRequest());
+		assertThat(book(token)).isEqualTo(403);
+	}
+
+	@Test
+	void anyLinkThatArrivedConfirmsTheAddress() throws Exception {
+		db.sql("UPDATE users SET email_verified = FALSE WHERE id = ?").param(alice).update();
+		forgot(ALICE);
+		reset(linkToken(ALICE, RESET), NEW_PASSWORD).andExpect(status().isNoContent());
+		token = token(login(ALICE, NEW_PASSWORD));
+		assertThat(book(token)).isEqualTo(201);
+
+		// A mistyped address can still be corrected before it is confirmed
+		db.sql("UPDATE users SET email_verified = FALSE WHERE id = ?").param(alice).update();
+		changeEmail(NEW_EMAIL, NEW_PASSWORD).andExpect(status().isNoContent());
+		call("GET", "/api/me", token, Map.of()).andExpect(jsonPath("$.emailVerified").value(false));
+		confirmEmail(linkToken(NEW_EMAIL, CONFIRM)).andExpect(status().isNoContent());
+		call("GET", "/api/me", token, Map.of()).andExpect(jsonPath("$.emailVerified").value(true));
+	}
+
+	// Staff
+
+	@Test
+	void anAdminGivesAndTakesTheStaffRole() throws Exception {
+		String path = "/api/admin/users/" + alice + "/staff";
+		String admin = adminToken();
+		call("PUT", path, token, Map.of("staff", "true")).andExpect(status().isForbidden());
+		call("GET", "/api/admin/users", token, Map.of()).andExpect(status().isForbidden());
+
+		db.sql("UPDATE users SET email_verified = FALSE WHERE id = ?").param(alice).update();
+		call("PUT", path, admin, Map.of("staff", "true")).andExpect(status().isConflict());
+		db.sql("UPDATE users SET email_verified = TRUE WHERE id = ?").param(alice).update();
+
+		call("PUT", path, admin, Map.of("staff", "true")).andExpect(status().isNoContent());
+		call("GET", "/api/me", token, Map.of()).andExpect(status().isUnauthorized()); // logs in again with the new role
+		call("GET", "/api/admin/users", admin, Map.of()).andExpect(status().isOk())
+			.andExpect(jsonPath("$[?(@.id == " + alice + ")].role").value("STAFF")).andExpect(jsonPath("$[0].passwordHash").doesNotExist());
+		token = token(login(ALICE, PASSWORD));
+		call("POST", "/api/admin/tickets/verify", token, Map.of("token", "x")).andExpect(status().isBadRequest());
+		call("GET", "/api/admin/bookings", token, Map.of()).andExpect(status().isForbidden());
+
+		call("PUT", path, admin, Map.of("staff", "false")).andExpect(status().isNoContent());
+		call("POST", "/api/admin/tickets/verify", token, Map.of("token", "x")).andExpect(status().isUnauthorized());
+		token = token(login(ALICE, PASSWORD));
+		call("POST", "/api/admin/tickets/verify", token, Map.of("token", "x")).andExpect(status().isForbidden());
+	}
+
+	@Test
+	void theRoleOfAnAdminCantChange() throws Exception {
+		db.sql("UPDATE users SET role = 'ADMIN' WHERE id = ?").param(bob).update();
+		String admin = adminToken();
+		for (String staff : new String[] { "true", "false" }) {
+			call("PUT", "/api/admin/users/" + bob + "/staff", admin, Map.of("staff", staff)).andExpect(status().isConflict());
+		}
+		call("PUT", "/api/admin/users/0/staff", admin, Map.of("staff", "true")).andExpect(status().isNotFound());
+		call("PUT", "/api/admin/users/" + bob + "/staff", admin, Map.of()).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void aDeletedStaffAccountIsNotStaffAnyMore() throws Exception {
+		db.sql("UPDATE users SET role = 'STAFF' WHERE id = ?").param(alice).update();
+		token = token(login(ALICE, PASSWORD));
+		deleteAccount(PASSWORD, "DELETE").andExpect(status().isNoContent());
+		assertThat(db.sql("SELECT role FROM users WHERE id = ?").param(alice).query(String.class).single()).isEqualTo("CUSTOMER");
+		call("GET", "/api/admin/users", adminToken(), Map.of()).andExpect(jsonPath("$[?(@.id == " + alice + ")]").isEmpty());
 	}
 
 	// Email
@@ -346,6 +452,24 @@ class AccountTests extends BookingTestBase {
 		var link = Pattern.compile("#([\\w-]+)").matcher(mail.await(to, subject, "#").text());
 		assertThat(link.find()).isTrue();
 		return link.group(1);
+	}
+
+	private ResultActions verifyEmail(String link) throws Exception {
+		return call("POST", "/api/auth/verify-email", null, Map.of("token", link));
+	}
+
+	/** Tries to hold a seat, and lets it go again. */
+	private int book(String token) throws Exception {
+		var answer = mvc.perform(request(HttpMethod.POST, "/api/showtimes/" + showtime + "/holds").header("Authorization", "Bearer " + token)
+			.contentType(MediaType.APPLICATION_JSON).content("{\"seatIds\":[" + seats.get(0) + "]}")).andReturn().getResponse().getStatus();
+		db.sql("DELETE FROM bookings WHERE showtime_id = ?").param(showtime).update();
+		return answer;
+	}
+
+	private String adminToken() throws Exception {
+		db.sql("INSERT INTO users (email, password_hash, role) VALUES ('acct-test-admin@test.local', ?, 'ADMIN') ON CONFLICT DO NOTHING")
+			.param(passwordEncoder.encode(PASSWORD)).update();
+		return token(login("acct-test-admin@test.local", PASSWORD));
 	}
 
 	private ResultActions changeEmail(String newEmail, String password) throws Exception {

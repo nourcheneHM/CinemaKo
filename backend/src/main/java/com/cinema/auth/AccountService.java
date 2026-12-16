@@ -86,6 +86,31 @@ class AccountService {
 		tokens.deleteAllFor(used.getUserId());
 	}
 
+	/** The welcome email, after registering and whenever they ask for it again. */
+	void sendVerification(Long userId) {
+		var user = lock(userId);
+		if (!user.isEmailVerified() && !wasJustSent(user, Purpose.VERIFY_EMAIL)) {
+			emails.welcome(user, createToken(user, Purpose.VERIFY_EMAIL, null));
+		}
+	}
+
+	void verifyEmail(String token) {
+		lock(useToken(token, Purpose.VERIFY_EMAIL).getUserId()).verifyEmail();
+	}
+
+	/** Staff can only scan tickets and pickup codes, see SecurityConfig. Nobody becomes or stops being an admin here. */
+	void setStaff(Long userId, boolean staff) {
+		var user = users.findLockedById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		if (user.getRole() == User.Role.ADMIN) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "The role of an admin can't change here");
+		}
+		// Otherwise anyone could register a colleague's address and wait
+		if (staff && !user.isEmailVerified()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "This person hasn't confirmed their email address yet");
+		}
+		user.setRole(staff ? User.Role.STAFF : User.Role.CUSTOMER);
+	}
+
 	void changePassword(Long userId, String currentPassword, String newPassword) {
 		setPassword(lockAndCheckPassword(userId, currentPassword), newPassword);
 	}
@@ -96,11 +121,7 @@ class AccountService {
 	void sendResetLink(ResetRequested event) {
 		users.findByEmail(event.email()).ifPresent(user -> {
 			lock(user.getId());
-			// The link sent a moment ago still works; don't let anyone flood an inbox
-			boolean justSent = tokens.findByUserIdAndPurpose(user.getId(), Purpose.RESET_PASSWORD)
-				.filter(token -> token.getExpiresAt().isAfter(Instant.now().plus(LINK_LIFETIME).minus(RESEND_AFTER)))
-				.isPresent();
-			if (!justSent) {
+			if (!wasJustSent(user, Purpose.RESET_PASSWORD)) {
 				emails.resetLink(user, createToken(user, Purpose.RESET_PASSWORD, null));
 			}
 		});
@@ -108,7 +129,9 @@ class AccountService {
 
 	/** A rejected password rolls everything back, so the link can be used again. */
 	void resetPassword(String token, String newPassword) {
-		setPassword(lock(useToken(token, Purpose.RESET_PASSWORD).getUserId()), newPassword);
+		var user = lock(useToken(token, Purpose.RESET_PASSWORD).getUserId());
+		setPassword(user, newPassword);
+		user.verifyEmail(); // the link was sent to this address
 	}
 
 	void logOutEverywhere(Long userId) {
@@ -151,6 +174,13 @@ class AccountService {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your current password isn't right");
 		}
 		return user;
+	}
+
+	/** The link sent a moment ago still works; don't let anyone flood an inbox. */
+	private boolean wasJustSent(User user, Purpose purpose) {
+		return tokens.findByUserIdAndPurpose(user.getId(), purpose)
+			.filter(token -> token.getExpiresAt().isAfter(Instant.now().plus(LINK_LIFETIME).minus(RESEND_AFTER)))
+			.isPresent();
 	}
 
 	private String createToken(User user, Purpose purpose, String newEmail) {

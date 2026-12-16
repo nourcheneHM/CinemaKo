@@ -27,6 +27,7 @@ function AccountLinks({ user }) {
     <>
       {MEMBER_LINKS.map(([key, name]) => <NavLink key={key} to={`/me/${key}`}>{t(name)}</NavLink>)}
       {user.isAdmin && <NavLink to="/admin">{t('Admin')}</NavLink>}
+      {user.isStaff && <NavLink to="/admin/tickets">{t('Scan tickets')}</NavLink>}
       <LogoutButton />
     </>
   )
@@ -49,6 +50,7 @@ export default function Header() {
           <Search onDone={() => setOpen(false)} />
           <nav aria-label={t('Main')}>
             <MainLinks />
+            <NavLink to="/gift-cards">{t('Gift cards')}</NavLink>
             <hr />
             {user && <p className="quiet">{t('Your account')}</p>}
             {user ? <AccountLinks user={user} /> : <ButtonLink className="primary" to="/login">{t('Log in')}</ButtonLink>}

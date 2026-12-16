@@ -65,7 +65,14 @@ final class Invoice {
 				snack.points() > 0 ? formats.text("invoice.points", snack.points())
 						: formats.price(snack.price()) + " × " + snack.quantity(),
 				formats.price(snack.total())));
+		if (booking.promoDiscount().signum() > 0) {
+			row(table, TEXT, formats.text("invoice.promo"), booking.promoCode(), formats.price(booking.promoDiscount().negate()));
+		}
 		row(table, BOLD, formats.text("invoice.total"), "", formats.price(booking.total()));
+		if (booking.giftCardAmount().signum() > 0) {
+			row(table, TEXT, formats.text("invoice.giftCard"), "", formats.price(booking.giftCardAmount()));
+			row(table, TEXT, formats.text("invoice.card"), "", formats.price(booking.total().subtract(booking.giftCardAmount())));
+		}
 
 		var pdf = new ByteArrayOutputStream();
 		try (var document = new Document(PageSize.A4, 56, 56, 56, 56)) {

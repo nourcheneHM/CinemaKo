@@ -14,7 +14,7 @@ interface MovieRepository extends JpaRepository<Movie, Long> {
 			select new com.cinema.catalog.MovieDto(m.id, m.title, m.description, m.genre, m.durationMinutes, m.posterUrl,
 			    m.trailerUrl, m.releaseDate, m.tmdbId,
 			    (select i.id from MovieImage i where i.movieId = m.id and i.kind = POSTER),
-			    (select i.id from MovieImage i where i.movieId = m.id and i.kind = BACKDROP), m.eventId)
+			    (select i.id from MovieImage i where i.movieId = m.id and i.kind = BACKDROP), m.eventId, m.moods)
 			from Movie m
 			""";
 

@@ -127,7 +127,7 @@ class TmdbArtworkTests {
 	}
 
 	private static MovieRequest request(String title, Long tmdbId) {
-		return new MovieRequest(title, "x", "x", 90, null, null, null, tmdbId);
+		return new MovieRequest(title, "x", "x", 90, null, null, null, tmdbId, null);
 	}
 
 }

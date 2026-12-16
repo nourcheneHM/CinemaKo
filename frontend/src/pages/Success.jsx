@@ -1,14 +1,16 @@
 import { t } from 'i18next'
 import { motion } from 'motion/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Trans } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
+import FoilTicket from '../components/FoilTicket.jsx'
 import Status from '../components/Status.jsx'
 import Stepper from '../components/Stepper.jsx'
 import Ticket from '../components/Ticket.jsx'
 import { useFetch, useSecondsLeft } from '../hooks.js'
 import { mark } from '../i18n.js'
+import { saveTickets } from '../offline.js'
 import { NotFound } from './Errors.jsx'
 
 /** Stripe sends people here, but only the webhook marks a booking as paid, so wait for that. */
@@ -22,6 +24,7 @@ export default function Success() {
 
   const settled = bookings.data && (!booking || booking.status === 'PAID' || booking.status === 'REFUNDED')
   if (settled && waiting) setWaiting(false)
+  useEffect(() => { if (bookings.data) saveTickets(bookings.data).catch(() => {}) }, [bookings.data])
 
   if (!bookings.data) return <div className="page"><Status of={bookings} loading={t('Checking your payment…')} /></div>
   if (!booking) return <NotFound title={t('We can’t find this booking')} />
@@ -33,6 +36,7 @@ export default function Success() {
         <Breadcrumbs trail={[[mark('Tickets'), '/me/tickets']]} page={t('Your ticket')} />
         <Stepper current={4} />
         <h1 role="status">{t('You’re booked')}</h1>
+        <FoilTicket booking={booking} />
         <motion.div initial={{ opacity: 0, y: 48 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 18 }}>
           <Ticket booking={booking} />
         </motion.div>

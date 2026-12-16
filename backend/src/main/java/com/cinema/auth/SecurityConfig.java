@@ -48,13 +48,20 @@ class SecurityConfig {
 			// Safe without CSRF tokens: auth is a bearer header, never a cookie
 			.csrf(csrf -> csrf.disable())
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			// For the API's own answers, which load nothing. The website's policy is in vite.config.js.
+			.headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
 			.authorizeHttpRequests(auth -> auth
 				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
-				.requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/showtimes/**", "/api/events/**", "/api/halls", "/api/snacks")
+				.requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/showtimes/**", "/api/events/**", "/api/halls", "/api/snacks",
+						"/api/gift-cards")
 				.permitAll()
+				// Calendar apps have no login either; the address has a secret in it
+				.requestMatchers(HttpMethod.GET, "/api/calendar/*").permitAll()
 				// Stripe has no login; the webhook checks its signature instead
 				.requestMatchers(HttpMethod.POST, "/api/stripe/webhook").permitAll()
+				// All that STAFF can do
+				.requestMatchers(HttpMethod.POST, "/api/admin/tickets/verify", "/api/admin/snacks/pickup").hasAnyRole("ADMIN", "STAFF")
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter())))

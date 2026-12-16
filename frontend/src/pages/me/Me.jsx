@@ -1,5 +1,5 @@
 import { t } from 'i18next'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import BookingList from '../../components/BookingList.jsx'
 import { ButtonLink } from '../../components/Button.jsx'
@@ -13,6 +13,7 @@ import { initials, ticketsThisWeek, tierOf } from '../../diary.js'
 import { useFetch } from '../../hooks.js'
 import { comma, mark } from '../../i18n.js'
 import { MEMBER_LINKS } from '../../member.js'
+import { saveTickets } from '../../offline.js'
 import Rewards from './Rewards.jsx'
 import Settings from './Settings.jsx'
 import Watchlist from './Watchlist.jsx'
@@ -30,10 +31,12 @@ export default function Me() {
     bookings: useFetch('/me/bookings'),
     requests: useFetch('/me/hall-requests'),
   }
+  const bookings = member.bookings.data
+  useEffect(() => { if (bookings) saveTickets(bookings).catch(() => {}) }, [bookings])
   const name = t(MEMBER_LINKS.find(([key]) => key === section)?.[1] ?? mark('Not found'))
   const Page = Object.hasOwn(PAGES, section) ? PAGES[section] : null
   const badges = {
-    tickets: [ticketsThisWeek(member.bookings.data ?? [], now), t('this week')],
+    tickets: [ticketsThisWeek(bookings ?? [], now), t('this week')],
     hire: [member.requests.data?.filter((request) => request.status === 'PENDING').length, t('waiting for an answer')],
   }
   return (

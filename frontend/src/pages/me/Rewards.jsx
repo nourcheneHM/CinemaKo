@@ -1,5 +1,6 @@
 import { t } from 'i18next'
 import { Trans } from 'react-i18next'
+import { Link } from 'react-router'
 import { BadgeGuide, BadgeRow } from '../../components/Badges.jsx'
 import Status, { Skeleton } from '../../components/Status.jsx'
 import { tierOf } from '../../diary.js'
@@ -30,6 +31,10 @@ export default function Rewards({ profile, loyalty, diary }) {
       <section aria-labelledby="badges">
         <h2 id="badges">{t('Badges')}</h2>
         <BadgeGuide seen={diary.data} />
+      </section>
+      <section aria-labelledby="gifts">
+        <h2 id="gifts">{t('Gift cards')}</h2>
+        <p>{t('Got a code? Type it when you pay for your seats.')} <Link to="/gift-cards">{t('Buy a gift card')}</Link></p>
       </section>
     </>
   )

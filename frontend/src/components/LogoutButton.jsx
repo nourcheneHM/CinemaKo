@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { setToken } from '../api.js'
 import { formatTime } from '../format.js'
 import { useFetch } from '../hooks.js'
+import { forgetTickets } from '../offline.js'
 import { toast } from '../toast.js'
 import { Button } from './Button.jsx'
 import { ConfirmDialog } from './Dialog.jsx'
@@ -25,6 +26,7 @@ function LogoutDialog({ onClose }) {
   const held = bookings.data?.filter((booking) => booking.status === 'HELD' && booking.holdExpiresAt > now) ?? []
 
   function logOut() {
+    forgetTickets()
     setToken(null)
     toast(t('You’re logged out.'))
   }

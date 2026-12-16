@@ -31,11 +31,11 @@ class AccountEmails {
 		this.frontendUrl = frontendUrl;
 	}
 
-	void welcome(User user) {
-		queue(user, user.getEmail(), "welcome", "", "");
+	// The token comes after a #, which browsers never send to a server, so it can't end up in a log
+	void welcome(User user, String token) {
+		queue(user, user.getEmail(), "welcome", "/verify-email#" + token, "");
 	}
 
-	// The token comes after a #, which browsers never send to a server, so it can't end up in a log
 	void resetLink(User user, String token) {
 		queue(user, user.getEmail(), "reset", "/reset-password#" + token, "");
 	}

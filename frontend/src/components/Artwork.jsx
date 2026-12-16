@@ -7,6 +7,10 @@ const image = (id) => `${API_URL}/api/movies/images/${id}`
 // oxlint-disable-next-line react/only-export-components -- one small helper, not worth a file
 export const backdropUrl = (movie) => (movie.backdropImageId ? image(movie.backdropImageId) : stillUrl(movie))
 
+/** The film's own poster, or undefined. */
+// oxlint-disable-next-line react/only-export-components -- one small helper, not worth a file
+export const posterUrl = (movie) => movie.posterUrl ?? (movie.posterImageId ? image(movie.posterImageId) : undefined)
+
 /** Decorative: the title is always next to it. */
 export function Backdrop({ movie, className = '' }) {
   const url = backdropUrl(movie)
@@ -21,7 +25,7 @@ export function Backdrop({ movie, className = '' }) {
 
 /** A 2:3 poster. Without one, the title is set over a frame of the film. */
 export function Poster({ movie, className = '' }) {
-  const url = movie.posterUrl ?? (movie.posterImageId && image(movie.posterImageId))
+  const url = posterUrl(movie)
   return (
     <div className={`poster ${className}`}>
       {url ? <img src={url} alt="" loading={'lazy'} /> : (

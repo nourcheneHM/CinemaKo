@@ -1,11 +1,16 @@
 package com.cinema.diary;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import com.cinema.auth.AccountDeleted;
 import com.cinema.diary.DiaryRepository.CalendarItem;
 import com.cinema.diary.DiaryRepository.SeenFilm;
+import com.cinema.diary.DiaryRepository.Suggestion;
+import com.cinema.mail.Formats;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -46,6 +51,28 @@ class DiaryController {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The end must be after the start");
 		}
 		return diary.findCalendar(userId(jwt), from, to);
+	}
+
+	/** Up to three showings on evenings without plans, of the genres they watch most. Empty before the first film. */
+	@GetMapping("/suggestions")
+	List<Suggestion> suggestions(@AuthenticationPrincipal Jwt jwt) {
+		var best = diary.findFreeEvenings(userId(jwt));
+		var chosen = new ArrayList<Suggestion>();
+		// Best first, so the first showing of an evening is the one to keep. Different films if possible, otherwise one of them again.
+		for (boolean sameFilmAgain : new boolean[] { false, true }) {
+			for (var showing : best) {
+				if (chosen.size() < 3 && chosen.stream().noneMatch(other -> day(other).equals(day(showing))
+						|| !sameFilmAgain && other.movieId().equals(showing.movieId()))) {
+					chosen.add(showing);
+				}
+			}
+		}
+		chosen.sort(Comparator.comparing(Suggestion::startsAt));
+		return chosen;
+	}
+
+	private static LocalDate day(Suggestion showing) {
+		return LocalDate.ofInstant(showing.startsAt(), Formats.ZONE);
 	}
 
 	@GetMapping("/diary")

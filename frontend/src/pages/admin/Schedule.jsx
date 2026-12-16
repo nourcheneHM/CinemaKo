@@ -2,7 +2,7 @@ import { t } from 'i18next'
 import { useState } from 'react'
 import { Button, ButtonLink } from '../../components/Button.jsx'
 import Dialog from '../../components/Dialog.jsx'
-import Status, { Skeleton } from '../../components/Status.jsx'
+import Status, { Empty, Skeleton } from '../../components/Status.jsx'
 import { customerName, dateFormat, formatRange, formatTime } from '../../format.js'
 import { useFetch } from '../../hooks.js'
 import { mark } from '../../i18n.js'
@@ -44,7 +44,10 @@ export default function Schedule({ requests }) {
       </ul>
       <Status of={halls} />
       <Status of={schedule} loading={t('Loading the schedule…')}><Skeleton className="skeleton-hall" /></Status>
-      {hall && schedule.data && <Week blocks={blocks} start={start} now={now} onOpen={setOpen} />}
+      {hall && schedule.data && blocks.length === 0 && (
+        <Empty icon="calendar" title={t('Nothing in {{hall}} this week', { hall: hall.name })} action={<ButtonLink className="primary" to="/admin/showtimes">{t('Plan a showtime')}</ButtonLink>} />
+      )}
+      {blocks.length > 0 && <Week blocks={blocks} start={start} now={now} onOpen={setOpen} />}
       {open && <Details block={open} now={now} onClose={() => setOpen(null)} onCancel={() => { setCancelling(open.request); setOpen(null) }} />}
       {cancelling && (
         <Decision request={cancelling} decision="cancel" onClose={() => setCancelling(null)}

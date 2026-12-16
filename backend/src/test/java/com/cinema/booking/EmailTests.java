@@ -56,8 +56,8 @@ class EmailTests extends BookingTestBase {
 		register("mail-test-1@test.local").andExpect(status().isConflict());
 
 		var welcome = mail.await("mail-test-1@test.local", "Welcome to CinemaKo", "");
-		assertThat(welcome.text()).contains("Your account is ready", frontendUrl);
-		assertThat(welcome.html()).contains("Your account is ready", "color-scheme");
+		assertThat(welcome.text()).contains("Confirm this address", frontendUrl + "/verify-email#");
+		assertThat(welcome.html()).contains("Confirm this address", "color-scheme");
 		mail.assertCount(1, "mail-test-1@test.local", "", "");
 	}
 

@@ -14,6 +14,7 @@ export default function Footer() {
             <Link to="/movies">{t('Movies')}</Link>
             <Link to="/events">{t('Events')}</Link>
             <Link to="/private-hire">{t('Private hire')}</Link>
+            <Link to="/gift-cards">{t('Gift cards')}</Link>
             <Link to="/#faq">{t('Questions')}</Link>
           </nav>
         </div>

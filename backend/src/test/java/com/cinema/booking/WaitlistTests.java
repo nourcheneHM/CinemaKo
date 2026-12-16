@@ -183,7 +183,7 @@ class WaitlistTests extends BookingTestBase {
 	}
 
 	private long insertUser(String name) {
-		return insert("INSERT INTO users (email, password_hash, role) VALUES ('wait-%s@test.local', 'x', 'CUSTOMER')".formatted(name));
+		return insert("INSERT INTO users (email, password_hash, role, email_verified) VALUES ('wait-%s@test.local', 'x', 'CUSTOMER', TRUE)".formatted(name));
 	}
 
 	private String url() {

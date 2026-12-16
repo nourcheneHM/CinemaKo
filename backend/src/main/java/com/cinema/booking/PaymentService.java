@@ -26,7 +26,7 @@ class PaymentService {
 	private static final Duration SESSION = Duration.ofMinutes(30).plusSeconds(30);
 	private static final Duration CHECKOUT_HOLD = Duration.ofMinutes(31);
 
-	// Read aloud and typed at the snack bar, so without letters and digits that look alike
+	// Read aloud and typed, so without letters and digits that look alike
 	private static final String CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 	private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -40,7 +40,7 @@ class PaymentService {
 		this.events = events;
 	}
 
-	/** Returns the URL of the payment page. */
+	/** Returns the URL of the payment page, or of the ticket if promo codes and gift cards already cover everything. */
 	// shortcut: the booking row and a database connection stay locked during the Stripe call;
 	// split it into two transactions if many people check out at once
 	String startCheckout(Long bookingId, Long userId) {
@@ -59,8 +59,13 @@ class PaymentService {
 			}
 			return url;
 		}
+		if (booking.getDue().signum() == 0) {
+			confirm(booking);
+			return "/bookings/" + bookingId + "/success";
+		}
 		var session = stripe.createSession(bookingId, bookings.findRow(bookingId).movieTitle(),
-				bookings.findSeats(bookingId), bookings.findSnacks(bookingId), now.plus(SESSION));
+				bookings.findSeats(bookingId), bookings.findSnacks(bookingId),
+				booking.getDiscount(), now.plus(SESSION));
 		booking.startCheckout(session.id(), now.plus(CHECKOUT_HOLD));
 		return session.url();
 	}
@@ -73,11 +78,7 @@ class PaymentService {
 			return;
 		}
 		switch (booking.getStatus()) {
-			case HELD -> {
-				bookings.lockInvoiceNumbers();
-				booking.pay(bookings.nextInvoiceNumber(), Instant.now(), pickupCode());
-				publish(bookingId, BookingEvent.Type.PAID);
-			}
+			case HELD -> confirm(booking);
 			case CANCELLED -> {
 				// The hold ended and its seats were freed. If the refund fails, Stripe sends the event again.
 				stripe.refund(bookingId, paymentIntentId);
@@ -88,9 +89,16 @@ class PaymentService {
 		}
 	}
 
-	/** If it ever already exists, the webhook fails and Stripe's retry gets another one. */
-	private static String pickupCode() {
-		return RANDOM.ints(6, 0, CODE_LETTERS.length()).mapToObj(i -> CODE_LETTERS.substring(i, i + 1))
+	private void confirm(Booking booking) {
+		bookings.lockInvoiceNumbers();
+		// If the pickup code ever already exists, the webhook fails and Stripe's retry gets another one
+		booking.pay(bookings.nextInvoiceNumber(), Instant.now(), randomCode(6));
+		publish(booking.getId(), BookingEvent.Type.PAID);
+		events.publishEvent(new SeatsChanged(booking.getShowtimeId()));
+	}
+
+	static String randomCode(int length) {
+		return RANDOM.ints(length, 0, CODE_LETTERS.length()).mapToObj(i -> CODE_LETTERS.substring(i, i + 1))
 			.collect(Collectors.joining());
 	}
 
@@ -111,6 +119,7 @@ class PaymentService {
 				booking.setStatus(Status.CANCELLED);
 				bookings.freeSeats(bookingId);
 				publish(bookingId, BookingEvent.Type.EXPIRED);
+				events.publishEvent(new SeatsChanged(booking.getShowtimeId()));
 			});
 	}
 

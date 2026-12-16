@@ -1,7 +1,6 @@
 package com.cinema.booking;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Map;
 
@@ -25,11 +24,14 @@ class SnackOrderService {
 	private final BookingRepository bookings;
 	private final SnackRepository snacks;
 	private final UserRepository users;
+	private final DiscountService discounts;
 
-	SnackOrderService(BookingRepository bookings, SnackRepository snacks, UserRepository users) {
+	SnackOrderService(BookingRepository bookings, SnackRepository snacks, UserRepository users,
+			DiscountService discounts) {
 		this.bookings = bookings;
 		this.snacks = snacks;
 		this.users = users;
+		this.discounts = discounts;
 	}
 
 	/** Replaces the whole order of a held booking. freeSnackId is paid with points and may be null. */
@@ -39,13 +41,7 @@ class SnackOrderService {
 		var booking = bookings.findLockedById(bookingId)
 			.filter(found -> found.getUserId().equals(userId))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-		if (booking.getStatus() != Booking.Status.HELD || !booking.getHoldExpiresAt().isAfter(Instant.now())) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "This hold has expired or is already paid");
-		}
-		// Stripe's page shows the old total
-		if (booking.getStripeSessionId() != null) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "You already started paying, so the snacks can't change any more");
-		}
+		booking.requireOpen();
 		var order = new ArrayList<BookedSnack>();
 		quantities.forEach((id, quantity) -> {
 			var snack = findAvailable(id);
@@ -62,6 +58,7 @@ class SnackOrderService {
 			order.add(new BookedSnack(freeSnackId, snack.getName(), BigDecimal.ZERO, 1, FREE_SNACK_POINTS));
 		}
 		booking.order(order);
+		discounts.update(booking);
 	}
 
 	private Snack findAvailable(Long id) {

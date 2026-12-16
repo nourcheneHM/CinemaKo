@@ -20,6 +20,7 @@ export function Showing({ movie, title, startsAt, hallName }) {
 
 export default function BookingSummary({ booking }) {
   const movie = useFetch(`/movies/${booking.movieId}`)
+  const { payment } = booking
   return (
     <div className="summary">
       <Showing movie={movie.data} title={booking.movieTitle} startsAt={booking.startsAt} hallName={booking.hallName} />
@@ -30,8 +31,15 @@ export default function BookingSummary({ booking }) {
         {booking.snacks.map((snack, i) => (
           <li key={i}><strong>{snack.quantity} ×</strong><span>{stored(snack.name)}</span><span>{snack.points ? t('{{count}} points', { count: snack.points }) : price(snack.total)}</span></li>
         ))}
+        {payment.promoDiscount > 0 && <li><strong /><span>{t('Code {{code}}', { code: payment.promoCode })}</span><span>{price(-payment.promoDiscount)}</span></li>}
       </ul>
       <p className="total"><span>{t('Total')}</span> <strong>{price(booking.total)}</strong></p>
+      {payment.giftCard > 0 && (
+        <ul className="paid-with">
+          <li><span>{t('With your gift card')}</span> <span>{price(payment.giftCard)}</span></li>
+          <li><span>{t('By card')}</span> <strong>{price(payment.due)}</strong></li>
+        </ul>
+      )}
     </div>
   )
 }

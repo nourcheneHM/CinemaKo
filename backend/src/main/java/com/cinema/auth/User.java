@@ -15,7 +15,7 @@ import jakarta.persistence.Table;
 @Table(name = "users")
 public class User {
 
-	public enum Role { CUSTOMER, ADMIN }
+	public enum Role { CUSTOMER, STAFF, ADMIN }
 
 	// Lower case, like the language codes the website uses
 	public enum Language { en, fr, ar }
@@ -45,6 +45,8 @@ public class User {
 
 	private int tokenVersion;
 
+	private boolean emailVerified;
+
 	protected User() {
 	}
 
@@ -62,8 +64,18 @@ public class User {
 		return email;
 	}
 
+	/** Only after a link sent to this address was used. */
 	void setEmail(String email) {
 		this.email = email;
+		verifyEmail();
+	}
+
+	boolean isEmailVerified() {
+		return emailVerified;
+	}
+
+	void verifyEmail() {
+		emailVerified = true;
 	}
 
 	public String getPasswordHash() {
@@ -76,6 +88,12 @@ public class User {
 
 	public Role getRole() {
 		return role;
+	}
+
+	/** Logins carry the role, so the old ones must end. */
+	void setRole(Role role) {
+		this.role = role;
+		endAllLogins();
 	}
 
 	String getName() {
@@ -123,7 +141,7 @@ public class User {
 		passwordHash = "deleted";
 		updateProfile(null, null);
 		setPreferences(Language.fr, Theme.system);
-		endAllLogins();
+		setRole(Role.CUSTOMER);
 	}
 
 }

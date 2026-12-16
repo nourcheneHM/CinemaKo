@@ -89,6 +89,7 @@ class DemoSeed implements ApplicationRunner {
 		}
 		int events = addEvents(today, halls); // before the films, which take every slot that is left
 		int showtimes = addShowtimes(today, halls, films);
+		db.sql("INSERT INTO promo_codes (code, percent, max_uses) VALUES ('CINEMAKO10', 10, 500) ON CONFLICT DO NOTHING").update();
 		addCustomer(today, halls, films);
 		log.info("Added {} showtimes and {} events. Demo customer: {}, password DEMO_PASSWORD from .env", showtimes, events, EMAIL);
 	}
@@ -137,7 +138,7 @@ class DemoSeed implements ApplicationRunner {
 	private void addCustomer(LocalDate today, List<Long> halls, List<Long> films) {
 		var now = Instant.now();
 		var existing = db.sql("SELECT id FROM users WHERE email = ?").param(EMAIL).query(Long.class).optional();
-		long user = existing.orElseGet(() -> insert("INSERT INTO users (email, password_hash, role, name) VALUES (?, ?, 'CUSTOMER', 'Leïla Ben Salah') RETURNING id",
+		long user = existing.orElseGet(() -> insert("INSERT INTO users (email, password_hash, role, name, email_verified) VALUES (?, ?, 'CUSTOMER', 'Leïla Ben Salah', TRUE) RETURNING id",
 				EMAIL, passwordEncoder.encode(password)));
 		if (existing.isEmpty()) {
 			for (var visit : VISITS) {

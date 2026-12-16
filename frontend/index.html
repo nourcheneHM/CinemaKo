@@ -6,12 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#090505" />
     <title>CinemaKo</title>
-    <script>
-      // Before anything is drawn, so that the page never flashes in the wrong colours. The rest is in src/preferences.js
-      const theme = localStorage.getItem('theme') ?? 'system'
-      const isLight = theme === 'system' ? matchMedia('(prefers-color-scheme: light)').matches : theme === 'light'
-      document.documentElement.dataset.theme = isLight ? 'light' : 'dark'
-    </script>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

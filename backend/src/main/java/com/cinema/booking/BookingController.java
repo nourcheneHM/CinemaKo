@@ -26,6 +26,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -50,6 +51,10 @@ class BookingController {
 			Long freeSnackId) {
 	}
 
+	/** A promo code or the code of a gift card. */
+	record CodeRequest(@NotBlank @Size(max = 30) String code) {
+	}
+
 	record PickupRequest(@NotBlank @Size(max = 20) String code) {
 	}
 
@@ -62,10 +67,15 @@ class BookingController {
 	record SeatDto(String label, String type, BigDecimal price) {
 	}
 
+	/** What came off the price, and what of the total is left for the bank card, after the gift card. */
+	record PaymentDto(String promoCode, BigDecimal promoDiscount, BigDecimal giftCard, BigDecimal due) {
+	}
+
 	/** seats is empty once a booking is cancelled or refunded, because its seats were freed. */
 	record BookingDto(Long id, Long movieId, Long showtimeId, String movieTitle, String hallName, Instant startsAt,
 			Instant endsAt, Booking.Status status, BigDecimal total, Instant holdExpiresAt, Instant ticketUsedAt, List<SeatDto> seats,
-			List<SnackDto> snacks, boolean checkoutStarted, String pickupCode, Instant snacksCollectedAt) {
+			List<SnackDto> snacks, boolean checkoutStarted, String pickupCode, Instant snacksCollectedAt,
+			PaymentDto payment) {
 
 		static BookingDto of(BookingRow row, List<SeatRow> seats, List<SnackRow> snacks) {
 			return new BookingDto(row.id(), row.movieId(), row.showtimeId(), row.movieTitle(), row.hallName(),
@@ -75,7 +85,8 @@ class BookingController {
 					snacks.stream()
 						.map(snack -> new SnackDto(snack.snackId(), snack.name(), snack.quantity(), snack.total(), snack.points()))
 						.toList(),
-					row.stripeSessionId() != null, row.pickupCode(), row.snacksCollectedAt());
+					row.stripeSessionId() != null, row.pickupCode(), row.snacksCollectedAt(),
+					new PaymentDto(row.promoCode(), row.promoDiscount(), row.giftCardAmount(), row.total().subtract(row.giftCardAmount())));
 		}
 
 	}
@@ -83,15 +94,18 @@ class BookingController {
 	private final BookingRepository bookings;
 	private final PaymentService payments;
 	private final SnackOrderService snackOrders;
+	private final DiscountService discounts;
 	private final TicketTokens tokens;
 	private final ApplicationEventPublisher events;
 	private final AuthRateLimiter rateLimiter;
 
-	BookingController(BookingRepository bookings, PaymentService payments, SnackOrderService snackOrders, TicketTokens tokens,
+	BookingController(BookingRepository bookings, PaymentService payments, SnackOrderService snackOrders,
+			DiscountService discounts, TicketTokens tokens,
 			ApplicationEventPublisher events, AuthRateLimiter rateLimiter) {
 		this.bookings = bookings;
 		this.payments = payments;
 		this.snackOrders = snackOrders;
+		this.discounts = discounts;
 		this.tokens = tokens;
 		this.events = events;
 		this.rateLimiter = rateLimiter;
@@ -117,6 +131,19 @@ class BookingController {
 	@PutMapping("/bookings/{id}/snacks")
 	BookingDto orderSnacks(@PathVariable Long id, @Valid @RequestBody SnackOrder order, @AuthenticationPrincipal Jwt jwt) {
 		snackOrders.order(id, Long.valueOf(jwt.getSubject()), order.quantities(), order.freeSnackId());
+		return find(id);
+	}
+
+	@PostMapping("/bookings/{id}/codes")
+	BookingDto applyCode(@PathVariable Long id, @Valid @RequestBody CodeRequest request, @AuthenticationPrincipal Jwt jwt) {
+		rateLimiter.check("code", jwt.getSubject()); // so nobody can guess codes
+		discounts.apply(id, Long.valueOf(jwt.getSubject()), request.code());
+		return find(id);
+	}
+
+	@DeleteMapping("/bookings/{id}/codes")
+	BookingDto removeCodes(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+		discounts.removeAll(id, Long.valueOf(jwt.getSubject()));
 		return find(id);
 	}
 

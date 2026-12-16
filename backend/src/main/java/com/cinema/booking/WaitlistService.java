@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import com.cinema.auth.AccountDeleted;
+import com.cinema.auth.UserRepository;
 import com.cinema.catalog.ShowtimeRepository;
 import com.cinema.mail.Email;
 import com.cinema.mail.Email.Detail;
@@ -40,14 +41,16 @@ class WaitlistService {
 
 	private final WaitlistRepository waitlist;
 	private final ShowtimeRepository showtimes;
+	private final UserRepository users;
 	private final Mailer mailer;
 	private final ApplicationEventPublisher events;
 	private final String frontendUrl;
 
-	WaitlistService(WaitlistRepository waitlist, ShowtimeRepository showtimes, Mailer mailer,
+	WaitlistService(WaitlistRepository waitlist, ShowtimeRepository showtimes, UserRepository users, Mailer mailer,
 			ApplicationEventPublisher events, @Value("${app.frontend-url}") String frontendUrl) {
 		this.waitlist = waitlist;
 		this.showtimes = showtimes;
+		this.users = users;
 		this.mailer = mailer;
 		this.events = events;
 		this.frontendUrl = frontendUrl;
@@ -56,6 +59,7 @@ class WaitlistService {
 	/** Joining twice keeps the place. Joining again after an email starts at the end. */
 	@Transactional
 	void join(Long showtimeId, Long userId) {
+		users.requireVerifiedEmail(userId);
 		Instant now = Instant.now();
 		var showtime = showtimes.findById(showtimeId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		if (!showtime.getStartsAt().isAfter(now)) {

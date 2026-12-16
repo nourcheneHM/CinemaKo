@@ -4,7 +4,7 @@ import { useFetch, useSecondsLeft } from '../hooks.js'
 import { NotFound } from '../pages/Errors.jsx'
 import Status from './Status.jsx'
 
-/** Loads a booking and shows children(booking, secondsLeft) while its seats are held; otherwise says what happened. */
+/** Loads a booking and shows children(booking, secondsLeft, reload) while its seats are held; otherwise says what happened. */
 export default function HeldBooking({ id, children }) {
   const bookings = useFetch('/me/bookings')
   const booking = bookings.data?.find((b) => b.id === Number(id))
@@ -23,5 +23,5 @@ export default function HeldBooking({ id, children }) {
       </div>
     )
   }
-  return children(booking, secondsLeft)
+  return children(booking, secondsLeft, bookings.reload)
 }

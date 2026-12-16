@@ -1,5 +1,5 @@
 import { t } from 'i18next'
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState, ViewTransition } from 'react'
 import { Link, NavLink } from 'react-router'
 import { ErrorBoundary } from '../pages/Errors.jsx'
 import Breadcrumbs from './Breadcrumbs.jsx'
@@ -61,7 +61,9 @@ export default function SideLayout({ base, label, links, badges, section, top, t
       </header>
       <main id="main" tabIndex={-1} className={className}>
         <Breadcrumbs trail={trail} page={page} />
-        <ErrorBoundary key={section}>{children}</ErrorBoundary>
+        <ViewTransition key={section} enter="page" exit="page" default="none">
+          <div className="side-page"><ErrorBoundary>{children}</ErrorBoundary></div>
+        </ViewTransition>
       </main>
     </div>
   )

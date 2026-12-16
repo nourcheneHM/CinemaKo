@@ -2,8 +2,11 @@ package com.cinema.diary;
 
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
+import com.cinema.auth.User.Language;
 import com.cinema.mail.Formats;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -29,6 +32,14 @@ class DiaryRepository {
 	record SeenFilm(Long showtimeId, Instant startsAt, String hallName, boolean snacks, Integer stars, String genre,
 			int durationMinutes, Long movieId, String title, String posterUrl, String trailerUrl, Long posterImageId,
 			Long backdropImageId) {
+	}
+
+	/** genre is the reason: one of those they watch most. */
+	record Suggestion(Long showtimeId, Instant startsAt, String hallName, String genre, Long movieId, String title, String posterUrl,
+			String trailerUrl, Long posterImageId, Long backdropImageId) {
+	}
+
+	record Subscriber(Long id, Language language) {
 	}
 
 	private static final String FILM = """
@@ -101,6 +112,46 @@ class DiaryRepository {
 			.list();
 	}
 
+	/**
+	 * Showings from 17:00 in the next 7 days, on evenings without a paid booking or an approved hire. Only films they have
+	 * no ticket for, in the genres they have seen, with a free seat. Films they haven't seen come first, then the most watched genre, then the date.
+	 */
+	List<Suggestion> findFreeEvenings(Long userId) {
+		return db.sql("""
+				WITH genres AS (
+				    SELECT m.genre, count(DISTINCT st.id) AS seen
+				    FROM bookings b""" + SHOWING.formatted("b") + """
+				    WHERE b.user_id = :userId AND b.status = 'PAID' AND m.event_id IS NULL AND """ + " " + ENDS_AT + """
+				 <= now() GROUP BY m.genre
+				), plans AS (
+				    SELECT st.starts_at, """ + " " + ENDS_AT + """
+				 AS ends_at FROM bookings b""" + SHOWING.formatted("b") + """
+				    WHERE b.user_id = :userId AND b.status = 'PAID'
+				    UNION ALL
+				    SELECT starts_at, ends_at FROM hall_requests WHERE user_id = :userId AND status = 'APPROVED'
+				), evenings AS (
+				    SELECT st.*, (date_trunc('day', starts_at AT TIME ZONE :zone) + TIME '17:00') AT TIME ZONE :zone AS evening FROM showtimes st
+				    WHERE starts_at > now() AND starts_at < now() + INTERVAL '7 days'
+				)
+				SELECT st.id AS showtime_id, st.starts_at, h.name AS hall_name, m.genre,
+				""" + FILM + """
+				FROM evenings st JOIN movies m ON m.id = st.movie_id JOIN halls h ON h.id = st.hall_id JOIN genres g ON g.genre = m.genre
+				WHERE m.event_id IS NULL AND st.starts_at >= st.evening
+				    -- Until 2 in the morning
+				    AND NOT EXISTS (SELECT 1 FROM plans p WHERE p.ends_at > st.evening AND p.starts_at < st.evening + INTERVAL '9 hours')
+				    AND NOT EXISTS (SELECT 1 FROM bookings b JOIN showtimes other ON other.id = b.showtime_id
+				        WHERE b.user_id = :userId AND b.status = 'PAID' AND other.movie_id = m.id AND other.starts_at > now())
+				    AND EXISTS (SELECT 1 FROM seats s WHERE s.hall_id = st.hall_id
+				        AND NOT EXISTS (SELECT 1 FROM booking_seats bs WHERE bs.showtime_id = st.id AND bs.seat_id = s.id))
+				ORDER BY EXISTS (SELECT 1 FROM bookings b JOIN showtimes other ON other.id = b.showtime_id
+				    WHERE b.user_id = :userId AND b.status = 'PAID' AND other.movie_id = m.id), g.seen DESC, st.starts_at, st.id
+				""")
+			.param("userId", userId)
+			.param("zone", Formats.ZONE.getId())
+			.query(Suggestion.class)
+			.list();
+	}
+
 	/** Returns 0 unless they have seen the film. */
 	int rate(Long userId, Long movieId, int stars) {
 		return db.sql("""
@@ -132,7 +183,22 @@ class DiaryRepository {
 		db.sql("UPDATE film_notes SET on_watchlist = FALSE WHERE user_id = ? AND movie_id = ?").params(userId, movieId).update();
 	}
 
+	/** The secret part of the address their calendar app subscribes to, empty without one. */
+	Optional<String> findCalendarToken(Long userId) {
+		return db.sql("SELECT calendar_token FROM users WHERE id = ? AND calendar_token IS NOT NULL").param(userId).query(String.class).optional();
+	}
+
+	/** Another token, or none, ends the subscription to the old address at once. */
+	void setCalendarToken(Long userId, String token) {
+		db.sql("UPDATE users SET calendar_token = ? WHERE id = ?").params(Arrays.asList(token, userId)).update();
+	}
+
+	Optional<Subscriber> findSubscriber(String token) {
+		return db.sql("SELECT id, language FROM users WHERE calendar_token = ?").param(token).query(Subscriber.class).optional();
+	}
+
 	void deleteByUser(Long userId) {
+		setCalendarToken(userId, null);
 		db.sql("DELETE FROM film_notes WHERE user_id = ?").param(userId).update();
 	}
 
