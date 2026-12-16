@@ -65,7 +65,7 @@ export default function PlanCard({ plan, onTicket, onCancelHire, onChange }) {
             </span>
           </span>
           <span className="stub-place">
-            <span>{isOver ? t('Finished') : t('Showing now')}</span>
+            <span aria-hidden={left > 0}>{isOver ? t('Finished') : t('Showing now')}</span>
             {/* Torn off at the start, if someone is looking */}
             <AnimatePresence initial={false}>
               {left > 0 && (
