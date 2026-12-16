@@ -22,7 +22,8 @@ function AccountLinks({ user }) {
   return (
     <>
       <NavLink to="/bookings">My bookings</NavLink>
-      <NavLink to="/account">Account settings</NavLink>
+      <NavLink to="/account/calendar">My cinema week</NavLink>
+      <NavLink to="/account/profile">Account settings</NavLink>
       {user.isAdmin && <NavLink to="/admin">Admin</NavLink>}
       <LogoutButton />
     </>

@@ -1,15 +1,17 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import { useScrolled } from '../hooks.js'
 import Icon from './Icon.jsx'
 
-const TABS = [['Home', '/', 'home'], ['Movies', '/movies', 'film'], ['Tickets', '/bookings', 'ticket'], ['Account', '/account', 'user']]
+const TABS = [['Home', '/', 'home'], ['Movies', '/movies', 'film'], ['Tickets', '/bookings', 'ticket'], ['My week', '/account/calendar', 'calendar'], ['Account', '/account', 'user']]
 
 /** The main places, under the thumb. Only on phones. */
 export default function TabBar() {
+  // Part of the account, but with a tab of its own
+  const isWeek = useLocation().pathname === '/account/calendar'
   return (
     <nav className="tab-bar" aria-label="Quick links">
-      {TABS.map(([name, to, icon]) => <NavLink key={to} to={to} end={to === '/'}><Icon name={icon} />{name}</NavLink>)}
+      {TABS.map(([name, to, icon]) => <NavLink key={to} to={to} end={to === '/' || (to === '/account' && isWeek)}><Icon name={icon} />{name}</NavLink>)}
     </nav>
   )
 }

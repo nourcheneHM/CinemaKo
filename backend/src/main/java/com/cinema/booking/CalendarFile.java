@@ -12,10 +12,10 @@ import java.util.stream.Stream;
 import com.cinema.booking.BookingRepository.BookingRow;
 import com.cinema.booking.BookingRepository.SeatRow;
 
-/** A paid booking as an iCalendar file (RFC 5545), which every calendar app can open. */
-final class CalendarFile {
+/** A paid booking or an approved hire as an iCalendar file (RFC 5545), which every calendar app can open. */
+public final class CalendarFile {
 
-	static final String TYPE = "text/calendar;charset=UTF-8";
+	public static final String TYPE = "text/calendar;charset=UTF-8";
 
 	private static final int MAX_OCTETS = 75;
 	private static final DateTimeFormatter UTC = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
@@ -29,14 +29,19 @@ final class CalendarFile {
 
 	static byte[] of(BookingRow booking, List<SeatRow> seats) {
 		String seatNames = seats.stream().map(seat -> seat.rowLabel() + seat.number()).collect(Collectors.joining(", "));
-		var end = booking.startsAt().plus(Duration.ofMinutes(booking.durationMinutes()));
+		return of("booking-" + booking.id(), booking.startsAt(), booking.startsAt().plus(Duration.ofMinutes(booking.durationMinutes())),
+				booking.movieTitle(), booking.hallName(),
+				"Seats: " + seatNames + "\nShow your QR code at the entrance. Booking " + booking.id() + ".");
+	}
+
+	/** id stays the same for every download, so opening the file twice doesn't add it twice. */
+	public static byte[] of(String id, Instant start, Instant end, String title, String hallName, String description) {
 		return Stream
 			.of("BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CinemaKo//Tickets//EN", "METHOD:PUBLISH", "BEGIN:VEVENT",
-					// The same for every download, so opening the file twice doesn't add the film twice
-					"UID:booking-" + booking.id() + "@cinemako", "DTSTAMP:" + UTC.format(Instant.now()),
-					"DTSTART:" + UTC.format(booking.startsAt()), "DTEND:" + UTC.format(end),
-					"SUMMARY:" + escape(booking.movieTitle()), "LOCATION:" + escape(booking.hallName() + ", CinemaKo"),
-					"DESCRIPTION:" + escape("Seats: " + seatNames + "\nShow your QR code at the entrance. Booking " + booking.id() + "."),
+					"UID:" + id + "@cinemako", "DTSTAMP:" + UTC.format(Instant.now()),
+					"DTSTART:" + UTC.format(start), "DTEND:" + UTC.format(end),
+					"SUMMARY:" + escape(title), "LOCATION:" + escape(hallName + ", CinemaKo"),
+					"DESCRIPTION:" + escape(description),
 					"END:VEVENT", "END:VCALENDAR")
 			.map(line -> fold(line) + "\r\n")
 			.collect(Collectors.joining())

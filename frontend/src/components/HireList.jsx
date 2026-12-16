@@ -1,10 +1,8 @@
 import { useState } from 'react'
-import { api } from '../api.js'
 import { formatRange, REQUEST_STATUS } from '../format.js'
-import { useAction, useFetch } from '../hooks.js'
-import { toast } from '../toast.js'
+import { useFetch } from '../hooks.js'
 import { Button, ButtonLink } from './Button.jsx'
-import { ConfirmDialog } from './Dialog.jsx'
+import CancelHire from './CancelHire.jsx'
 import Status, { Empty, Skeleton } from './Status.jsx'
 
 const canCancel = (request) => request.status === 'PENDING' || (request.status === 'APPROVED' && new Date(request.startsAt) > new Date())
@@ -13,12 +11,6 @@ const canCancel = (request) => request.status === 'PENDING' || (request.status =
 export default function HireList() {
   const requests = useFetch('/me/hall-requests')
   const [cancelling, setCancelling] = useState(null)
-  const cancel = useAction(async () => {
-    await api(`/hall-requests/${cancelling.id}/cancel`, { method: 'POST' })
-    toast('Your request is cancelled.')
-    setCancelling(null)
-    requests.reload()
-  })
   return (
     <>
       <Status of={requests} loading="Loading your requests…"><Skeleton className="skeleton-booking" lines={2} /></Status>
@@ -43,14 +35,7 @@ export default function HireList() {
         ))}
       </ul>
       {requests.data?.length > 0 && <p><ButtonLink to="/private-hire">Send a new request</ButtonLink></p>}
-      {cancelling && (
-        <ConfirmDialog title="Cancel this request?" action="Cancel request" keep="Keep it" busy={cancel.busy} error={cancel.error} onConfirm={cancel.run} onClose={() => setCancelling(null)}>
-          <p>
-            <strong>{cancelling.hallName}</strong>, {formatRange(cancelling.startsAt, cancelling.endsAt)}.
-            {cancelling.status === 'APPROVED' && ' The hall opens to others at once, so you may not get it back.'}
-          </p>
-        </ConfirmDialog>
-      )}
+      {cancelling && <CancelHire request={cancelling} onClose={() => setCancelling(null)} onDone={requests.reload} />}
     </>
   )
 }

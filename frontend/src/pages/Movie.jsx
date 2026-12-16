@@ -8,6 +8,7 @@ import DateStrip from '../components/DateStrip.jsx'
 import Reviews from '../components/Reviews.jsx'
 import Status, { Empty, Skeleton } from '../components/Status.jsx'
 import { TrailerButton } from '../components/Trailer.jsx'
+import WatchButton from '../components/WatchButton.jsx'
 import { formatDate, formatDay, formatDuration, formatTime, groupByDay, price } from '../format.js'
 import { useFetch } from '../hooks.js'
 import { NotFound } from './Errors.jsx'
@@ -51,6 +52,7 @@ export default function Movie() {
                 <Button className="primary" onClick={() => document.getElementById('showtimes').scrollIntoView()}>See showtimes</Button>
               )}
               <TrailerButton movie={film} />
+              <WatchButton movie={film} />
             </div>
           </div>
         </div>

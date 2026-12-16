@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 import com.cinema.auth.AccountDeleted;
+import com.cinema.booking.CalendarFile;
 import com.cinema.catalog.HallRepository;
 import com.cinema.catalog.ShowtimeRepository;
 import com.cinema.hallrequest.HallRequestEmails.HallRequestEvent;
@@ -90,6 +91,19 @@ class HallRequestController {
 					: new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
 		events.publishEvent(new HallRequestEvent(id, Step.CANCELLED_BY_CUSTOMER));
+	}
+
+	@GetMapping(path = "/hall-requests/{id}/calendar", produces = CalendarFile.TYPE)
+	byte[] calendar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+		if (!requests.existsByIdAndUserId(id, Long.valueOf(jwt.getSubject()))) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+		var request = requests.findDto(id);
+		if (request.status() != HallRequest.Status.APPROVED) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "This hire isn't approved");
+		}
+		return CalendarFile.of("hire-" + id, request.startsAt(), request.endsAt(), "Private hire", request.hallName(),
+				"Guests: " + request.guestCount() + "\nRequest " + id + ".");
 	}
 
 	@GetMapping("/admin/hall-requests")

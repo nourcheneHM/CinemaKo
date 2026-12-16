@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, useParams } from 'react-router'
 import { api, setToken } from '../api.js'
+import { BadgeGuide, BadgeRow } from '../components/Badges.jsx'
 import BookingList from '../components/BookingList.jsx'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import { Button } from '../components/Button.jsx'
+import Calendar from '../components/Calendar.jsx'
+import Diary from '../components/Diary.jsx'
 import { ConfirmDialog } from '../components/Dialog.jsx'
 import Dialog from '../components/Dialog.jsx'
 import Field from '../components/Field.jsx'
@@ -16,12 +19,25 @@ import { useAction, useFetch } from '../hooks.js'
 import { toast } from '../toast.js'
 import { NotFound } from './Errors.jsx'
 
-const TABS = { profile: ['Profile', Profile], security: ['Security', Security], bookings: ['Bookings', BookingList], requests: ['My requests', HireList] }
+const TABS = {
+  profile: ['Profile', Profile],
+  calendar: ['My cinema week', Calendar],
+  diary: ['Films I’ve seen', Diary],
+  bookings: ['Bookings', BookingList],
+  requests: ['My requests', HireList],
+  security: ['Security', Security],
+}
 const LANGUAGES = [['en', 'English'], ['fr', 'Français'], ['ar', 'العربية']]
 const CurrentPassword = () => <PasswordInput label="Current password" name="currentPassword" autoComplete="current-password" />
 
 export default function Account() {
   const { tab = 'profile' } = useParams()
+  const tabs = useRef(null)
+  // On a phone the tabs are wider than the screen
+  useEffect(() => {
+    const link = tabs.current?.querySelector('.active')
+    if (link) tabs.current.scrollLeft = link.offsetLeft - tabs.current.offsetLeft - 64
+  }, [tab])
   if (!Object.hasOwn(TABS, tab)) return <NotFound />
   const [name, Tab] = TABS[tab]
   return (
@@ -29,7 +45,7 @@ export default function Account() {
       <title>{`${name} | CinemaKo`}</title>
       <Breadcrumbs trail={[['Home', '/'], ['Account', '/account']]} page={name} />
       <div className="section-head"><h1>Your account</h1><LogoutButton /></div>
-      <nav className="tabs" aria-label="Account sections">
+      <nav className="tabs" ref={tabs} aria-label="Account sections">
         {Object.entries(TABS).map(([key, [label]]) => (
           <NavLink key={key} to={`/account/${key}`} className={key === tab ? 'active' : ''} aria-current={key === tab ? 'page' : undefined}>{label}</NavLink>
         ))}
@@ -96,6 +112,7 @@ function Profile() {
 
 function MemberCard({ name }) {
   const loyalty = useFetch('/me/loyalty')
+  const seen = useFetch('/me/diary').data
   if (!loyalty.data) return <Status of={loyalty}><Skeleton className="skeleton-card" /></Status>
   const { memberNumber, points, freeSnackPoints } = loyalty.data
   return (
@@ -104,6 +121,7 @@ function MemberCard({ name }) {
         <h2 id="member" className="display">Member card</h2>
         <p className="member-points"><strong className="display">{points}</strong> {points === 1 ? 'point' : 'points'}</p>
         <p>{name ?? 'CinemaKo member'}<br />No. {memberNumber}</p>
+        {seen && <BadgeRow seen={seen} />}
       </div>
       <div className="member-text">
         <p>You get 1 point for every dinar you pay. {freeSnackPoints} points buy a free snack, which you choose while you book.</p>
@@ -111,6 +129,7 @@ function MemberCard({ name }) {
         <p className="quiet" aria-live="polite">
           {points >= freeSnackPoints ? 'You have enough for a free snack.' : `${freeSnackPoints - points} more to your next free snack.`}
         </p>
+        {seen && <BadgeGuide seen={seen} />}
       </div>
     </section>
   )

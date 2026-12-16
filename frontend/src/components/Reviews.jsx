@@ -5,14 +5,8 @@ import { useAction, useFetch, useUser } from '../hooks.js'
 import { toast } from '../toast.js'
 import { Button } from './Button.jsx'
 import Field from './Field.jsx'
+import StarInput, { Stars } from './StarInput.jsx'
 import Status, { Skeleton } from './Status.jsx'
-
-const VALUES = [1, 2, 3, 4, 5]
-const Star = ({ on }) => <span className={on ? 'star is-on' : 'star'} aria-hidden="true">★</span>
-
-export function Stars({ value }) {
-  return <span className="stars" role="img" aria-label={`${value} out of 5 stars`}>{VALUES.map((n) => <Star key={n} on={n <= value} />)}</span>
-}
 
 /** reviews is the useFetch result for this film, which the page also needs for the average. */
 export default function Reviews({ movieId, reviews }) {
@@ -47,15 +41,7 @@ function ReviewForm({ movieId, onSaved }) {
   return (
     <form className="panel" onSubmit={(event) => { event.preventDefault(); send.run(event.target.text.value) }}>
       <h3>You saw this film. How was it?</h3>
-      <fieldset className="star-input">
-        <legend className="sr-only">Stars</legend>
-        {VALUES.map((n) => (
-          <label key={n}>
-            <input type="radio" name="stars" value={n} required checked={stars === n} onChange={() => setStars(n)} />
-            <Star on={n <= stars} /><span className="sr-only">{n === 1 ? '1 star' : `${n} stars`}</span>
-          </label>
-        ))}
-      </fieldset>
+      <StarInput legend="Stars" name="stars" value={stars} onChange={setStars} />
       <Field label="Your review" name="text" type="textarea" maxLength={2000} required hint="Shown with your first name. You can’t change it afterwards." />
       {send.error && <p className="notice error" role="alert">{send.error}</p>}
       <Button type="submit" className="primary" disabled={send.busy}>Publish review</Button>

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { addDays, addMonths, BADGES, dayKey, monthDays, parseDay, recap, startsIn } from './diary.js'
 import { customerName, formatCountdown, formatDuration, formatRange, matchesTitle, price, stillUrl, toLocalInput, youtubeId } from './format.js'
 import { strength } from './password.js'
 import { bestAvailable, curve, facing, seatState, toggleSeat } from './seats.js'
@@ -145,4 +146,35 @@ test('ranges name the second day only when it differs, and customers without a n
   assert.match(formatRange(at(17, 18), at(18, 1)), /^Thu,? 17 Dec, 18:00 to Fri,? 18 Dec, 01:00$/)
   assert.equal(customerName({ name: null, email: 'a@b.c' }), 'a@b.c')
   assert.equal(customerName({ name: null, email: 'x@deleted.invalid' }), 'Deleted account')
+})
+
+test('the calendar counts days and months', () => {
+  assert.equal(dayKey(parseDay('2026-12-06')), '2026-12-06')
+  for (const wrong of [null, '', '2026-02-30', '2026-13-01', 'today']) assert.equal(parseDay(wrong), null)
+  assert.equal(dayKey(addDays(parseDay('2026-12-30'), 3)), '2027-01-02')
+  assert.equal(dayKey(addMonths(parseDay('2027-01-31'), 1)), '2027-02-28')
+  assert.equal(dayKey(addMonths(parseDay('2026-12-15'), -12)), '2025-12-15')
+  const days = (text) => { const date = parseDay(text); return monthDays(date, monday(new Date(date.getFullYear(), date.getMonth(), 1))).map(dayKey) }
+  assert.deepEqual([days('2026-12-16').length, days('2026-12-16')[0], days('2026-12-16').at(-1)], [35, '2026-11-30', '2027-01-03'])
+  assert.equal(days('2027-02-10').length, 28) // starts on a Monday and ends on a Sunday
+  assert.equal(days('2026-08-10').length, 42)
+})
+
+test('countdown on the ticket stub', () => {
+  assert.deepEqual([8040, 8039, 3600, 3599, 60, 59, 1, 97_200].map(startsIn),
+    ['Starts in 2h 14m', 'Starts in 2h 13m', 'Starts in 1h 0m', 'Starts in 59m', 'Starts in 1m', 'Starts in 59s', 'Starts in 1s', 'Starts in 1d 3h'])
+})
+
+test('yearly recap and badges', () => {
+  const show = (movieId, startsAt, genre, stars = null, snacks = false) => ({ movieId, startsAt, genre, stars, snacks, title: `Film ${movieId}`, hallName: movieId === 2 ? 'B' : 'A', durationMinutes: 100 })
+  const seen = [show(1, '2026-06-02T18:00', 'Drama', 4), show(1, '2026-05-02T20:59', 'Drama', 4), show(2, '2026-04-02T18:00', 'Action', 5), show(3, '2025-04-02T18:00', 'Thriller')]
+  const { shows, ...year } = recap(seen, 2026)
+  assert.deepEqual([shows.length, { ...year, best: year.best.title }], [3, { films: 2, minutes: 300, genre: 'Drama', hall: 'A', best: 'Film 2' }])
+  assert.equal(recap(seen, 2025).best, null)
+  assert.equal(recap(seen, 2024), null)
+
+  const earned = (list) => BADGES.filter((badge) => badge.earned(list)).map((badge) => badge.name)
+  assert.deepEqual(earned([]), [])
+  assert.deepEqual(earned(seen), ['First film', 'Explorer'])
+  assert.deepEqual(earned(Array(10).fill(show(1, '2026-06-02T21:00', 'Drama', null, true))), ['First film', 'Regular', 'Night owl', 'Popcorn fan'])
 })
