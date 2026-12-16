@@ -43,6 +43,13 @@ test('so is every error message of the server', () => {
   }
 })
 
+test('so are the films of the demo seed', () => {
+  const films = fs.readFileSync('../backend/src/main/java/com/cinema/demo/DemoFilms.java', 'utf8')
+  const shown = [...films.matchAll(/new Film\("[^"]+", "([^"]+)", "([^"]+)"/g)].flatMap((film) => film.slice(1))
+  assert.ok(shown.length > 30, `only ${shown.length} texts found`)
+  for (const file of [fr, ar]) assert.deepEqual(shown.filter((text) => !file[text]), [])
+})
+
 test('translations keep the values and links of the English text', () => {
   for (const file of [fr, ar]) {
     for (const [key, text] of Object.entries(file)) {

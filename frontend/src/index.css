@@ -789,6 +789,12 @@ td strong { font-weight: 650; }
 .skeleton-line { height: 3.5rem; }
 .skeleton-booking { height: 8rem; }
 
+@media (min-width: 68.01rem) {
+  /* Too many films for one column: they get the whole width, in rows */
+  .quick-steps:has(.quick-film:nth-child(8)) { grid-template-columns: minmax(0, 1fr) minmax(0, 14rem); }
+  .quick-steps:has(.quick-film:nth-child(8)) > :first-child { grid-column: 1 / -1; }
+  .quick-films { flex-wrap: wrap; }
+}
 @media (max-width: 68rem) {
   .quick-steps { grid-template-columns: minmax(0, 1fr); }
   .quick-films { margin: -0.5rem -2rem; padding: 0.5rem 2rem; overflow-x: auto; scrollbar-width: none; }

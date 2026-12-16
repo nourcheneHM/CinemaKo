@@ -104,22 +104,45 @@ These steps are for Windows. You need:
 
 5. Open <http://localhost:5173>. Every email the site sends arrives at <http://localhost:8025>.
 
-Later, leave out `-Seed` to start without adding data. Run it with `-Seed` again whenever the programme needs filling up: it covers the 14 days from today and adds only what is missing.
+Later, leave out `-Seed` to start without adding data. Run it with `-Seed` again whenever the programme needs filling up: it covers the three weeks from today and adds only what is missing.
 
 To pay, use the Stripe test card `4242 4242 4242 4242` with any future date and any CVC. Prices are shown in dinars, but the Stripe page charges the same number in euros.
 
 ## Demo accounts
 
+`start.ps1 -Seed` adds these. All passwords come from your own `.env`.
+
 | Account | Email | Password |
 | --- | --- | --- |
-| Admin | `admin@cinema.local` | `ADMIN_PASSWORD` from `.env` |
-| Customer | `demo@cinema.local` | `DEMO_PASSWORD` from `.env` |
+| Admin | `admin@cinema.local` | `ADMIN_PASSWORD` |
+| Staff, can only scan tickets and hand out snacks | `staff@cinema.local` | `DEMO_PASSWORD` |
+| Customer | `demo@cinema.local` | `DEMO_PASSWORD` |
+| 30 more customers | `<name>@public.local`, see below | `DEMO_PASSWORD` |
 
-The admin password is only read when the database is first created. The customer has upcoming and past bookings, over 100 points, four badges, a watchlist and a hall request that the admin can approve.
+The admin password is only read when the database is first created. The demo customer has tickets for the coming days (one with snacks), films seen and rated, a watchlist, over 100 points, four badges, the Silver level, an approved and a pending hall request, and a place on a waitlist.
 
-The seed is for local use only. Don't run it on a public server.
+<details>
+<summary>The 30 customers</summary>
 
-Type the promo code `CINEMAKO10` at checkout for 10% off. New accounts have to confirm their email before they can book: open the link in <http://localhost:8025>. To make someone staff, log in as the admin and open **People**.
+Each is followed by `@public.local`: `amira.trabelsi`, `youssef.ben.amor`, `salma.jaziri`, `mehdi.chaouachi`, `ines.gharbi`, `karim.mansouri`, `nour.hammami`, `walid.bouazizi`, `rania.khelifi`, `aymen.saidi`, `yasmine.ayari`, `omar.dridi`, `hela.mejri`, `bilel.riahi`, `farah.ben.youssef`, `anis.jebali`, `mariem.sassi`, `hatem.zouari`, `dorra.chebbi`, `seif.tlili`, `emna.kallel`, `ramzi.louati`, `chaima.ferjani`, `nizar.ghannouchi`, `olfa.maalej`, `camille.laurent`, `hugo.moreau`, `emma.wilson`, `luca.romano`, `sofia.marin`.
+
+</details>
+
+| Code | What it does |
+| --- | --- |
+| `CINEMAKO10` | 10% off, 500 uses |
+| `FAMILLE5` | 5 dinars off |
+| `ETUDIANT20` | 20% off, for 60 days after the first seed, 200 uses |
+| `RENTREE15` | Has expired, to see the message |
+| `GIFT-DEMO-CINE-2026` | A gift card with 100 dinars |
+
+Type a code at checkout. One promo code and one gift card work together.
+
+The seed also adds 17 films, 60 days of past bookings, three weeks of showings and events, reviews (three are hidden), hall requests, one sold-out showing with a waitlist and one with only a few seats left.
+
+It is for local use only, because the accounts share one password. It refuses to run when `FRONTEND_URL` starts with `https://`.
+
+New accounts have to confirm their email before they can book: open the link in <http://localhost:8025>. To make someone else staff, log in as the admin and open **People**.
 
 ## On a phone, and offline
 

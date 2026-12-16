@@ -43,7 +43,7 @@ export default function Home() {
       <Intro />
       <h1 className="sr-only">{t('CinemaKo, films, events and private hire')}</h1>
       {!programme.data && !programme.error && <Skeleton className="skeleton-hero" />}
-      {nowShowing.length > 0 && <Hero films={nowShowing} />}
+      {nowShowing.length > 0 && <Hero films={nowShowing.slice(0, 6)} />}
       <div className="page home">
         <HowItWorks films={nowShowing} />
         <NowShowing programme={programme}><p className="after-rail"><Link to="/movies">{t('All movies, and what’s coming soon')}</Link></p></NowShowing>

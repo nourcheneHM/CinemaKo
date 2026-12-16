@@ -1,7 +1,7 @@
 # Starts everything for local use: Docker (database and Mailpit), then the backend, the Stripe webhooks and the
 # frontend, each in a window of its own. Close a window to stop that part.
 #   .\start.ps1         start
-#   .\start.ps1 -Seed   start, and first fill the next 14 days and the demo customer. Can be repeated at any time.
+#   .\start.ps1 -Seed   start, and first fill the cinema with demo data. Can be repeated at any time.
 param([switch]$Seed)
 
 $root = $PSScriptRoot
