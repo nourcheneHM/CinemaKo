@@ -2,3 +2,4 @@
 .env.*
 !.env.example
 CLAUDE.md
+demo/cinemako-highlights-web.mp4
