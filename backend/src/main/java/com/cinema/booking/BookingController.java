@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.cinema.auth.AuthRateLimiter;
 import com.cinema.booking.BookingRepository.BookingRow;
 import com.cinema.booking.BookingRepository.SeatRow;
 import com.cinema.booking.BookingRepository.SnackRow;
@@ -84,14 +85,16 @@ class BookingController {
 	private final SnackOrderService snackOrders;
 	private final TicketTokens tokens;
 	private final ApplicationEventPublisher events;
+	private final AuthRateLimiter rateLimiter;
 
 	BookingController(BookingRepository bookings, PaymentService payments, SnackOrderService snackOrders, TicketTokens tokens,
-			ApplicationEventPublisher events) {
+			ApplicationEventPublisher events, AuthRateLimiter rateLimiter) {
 		this.bookings = bookings;
 		this.payments = payments;
 		this.snackOrders = snackOrders;
 		this.tokens = tokens;
 		this.events = events;
+		this.rateLimiter = rateLimiter;
 	}
 
 	@GetMapping("/me/bookings")
@@ -123,6 +126,7 @@ class BookingController {
 
 	@PostMapping("/bookings/{id}/checkout")
 	CheckoutDto checkout(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+		rateLimiter.check("checkout", jwt.getSubject()); // each one calls Stripe
 		return new CheckoutDto(payments.startCheckout(id, Long.valueOf(jwt.getSubject())));
 	}
 

@@ -1,0 +1,135 @@
+# CinemaKo
+
+A cinema website: browse films, choose seats on a map or in a 3D hall, pay, and get a QR ticket. Customers have their own area, and staff have an admin area to run the cinema.
+
+Built with Java 25 and Spring Boot 4.1, React with Vite and React Three Fiber, and PostgreSQL 17.
+
+![Home page](docs/screenshots/home.jpg)
+
+## Features
+
+**Booking**
+
+- Films with trailers, showtimes and events
+- Seat picker in 2D (works with the keyboard) and 3D, with the view from your own seat
+- Seats are held for 10 minutes, and for about 30 once payment starts. Two people can never get the same seat.
+- Snacks and combos, picked up with a code
+- Payment with Stripe Checkout in test mode
+- QR ticket, PDF invoice and calendar file
+- Waitlist when a showing is sold out
+- Private hire of a hall
+
+**Member area**
+
+- My week: a calendar with everything that is booked
+- Tickets, watchlist, and a diary of films seen with a recap of the year
+- Loyalty points, badges and member levels
+- Reviews of films you have seen
+- Emails for every step, with reminders 24 hours and 2 hours before a booking
+
+**Admin area**
+
+- Dashboard, analytics with a heat map of the seats, and a weekly schedule per hall
+- Films, showtimes, events, snacks, reviews and hall requests
+- Ticket check with the QR code, and snack pickup
+
+**Everywhere**
+
+- French, English and Arabic (right to left)
+- Light and dark theme
+- Made for phones too
+
+## Screenshots
+
+| Seats in 2D | Seats in 3D |
+| --- | --- |
+| ![Seat map](docs/screenshots/seats-2d.jpg) | ![3D hall](docs/screenshots/seats-3d.jpg) |
+| **The view from your seat** | **My week** |
+| ![View from seat F7](docs/screenshots/seat-view.jpg) | ![Calendar of the week](docs/screenshots/week.jpg) |
+| **Points and badges** | **Arabic, light theme** |
+| ![Rewards page](docs/screenshots/rewards.jpg) | ![Film list in Arabic](docs/screenshots/arabic-light.jpg) |
+| **Admin: schedule** | **Admin: analytics** |
+| ![Weekly schedule of a hall](docs/screenshots/admin-schedule.jpg) | ![Revenue per film](docs/screenshots/admin-analytics.jpg) |
+
+<img src="docs/screenshots/phone-tickets.jpg" width="280" alt="Tickets on a phone, in French">
+
+## Setup
+
+These steps are for Windows. You need:
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- Java 25 and Node.js 22.12 or newer
+- The [Stripe CLI](https://docs.stripe.com/stripe-cli) and a free Stripe account
+
+1. Copy the settings file:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+2. Connect the Stripe CLI to your account, and print the webhook secret:
+
+   ```powershell
+   stripe login
+   stripe listen --print-secret
+   ```
+
+3. Fill in `.env`. Each line has a comment. You need at least:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DB_PASSWORD` | any password |
+   | `JWT_SECRET` | at least 32 random characters |
+   | `ADMIN_PASSWORD` | at least 12 characters |
+   | `DEMO_PASSWORD` | at least 10 characters |
+   | `STRIPE_SECRET_KEY` | your test key, `sk_test_...`. Live keys are refused. |
+   | `STRIPE_WEBHOOK_SECRET` | the `whsec_...` from step 2 |
+
+   `TMDB_API_KEY` is optional. Without it, films show a picture from their trailer instead of a poster.
+
+4. Start everything, with demo data:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\start.ps1 -Seed
+   ```
+
+   This starts Docker, then opens a window each for the backend, the Stripe webhooks and the frontend. The first start takes longer, because it downloads the dependencies.
+
+5. Open <http://localhost:5173>. Every email the site sends arrives at <http://localhost:8025>.
+
+Later, leave out `-Seed` to start without adding data. Run it with `-Seed` again whenever the programme needs filling up: it covers the 14 days from today and adds only what is missing.
+
+To pay, use the Stripe test card `4242 4242 4242 4242` with any future date and any CVC. Prices are shown in dinars, but the Stripe page charges the same number in euros.
+
+## Demo accounts
+
+| Account | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@cinema.local` | `ADMIN_PASSWORD` from `.env` |
+| Customer | `demo@cinema.local` | `DEMO_PASSWORD` from `.env` |
+
+The admin password is only read when the database is first created. The customer has upcoming and past bookings, over 100 points, four badges, a watchlist and a hall request that the admin can approve.
+
+The seed is for local use only. Don't run it on a public server.
+
+## Starting the parts yourself
+
+```powershell
+docker compose up -d --wait
+cd backend; .\mvnw.cmd spring-boot:run
+cd frontend; npm install; npm run dev
+stripe listen --events checkout.session.completed,checkout.session.expired,payment_intent.payment_failed --forward-to localhost:8080/api/stripe/webhook
+```
+
+Use a separate window for each, starting in the project folder.
+
+## Tests
+
+```powershell
+cd backend; .\mvnw.cmd test        # the database must be running
+cd frontend; npm run lint; npm test; npm run build
+```
+
+## Credits
+
+Posters and backdrops come from [TMDB](https://www.themoviedb.org). This product uses the TMDB API but is not endorsed or certified by TMDB.

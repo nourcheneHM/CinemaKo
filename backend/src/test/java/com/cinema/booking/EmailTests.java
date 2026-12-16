@@ -16,6 +16,7 @@ import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.parser.PdfTextExtractor;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.ResultActions;
@@ -38,6 +39,7 @@ class EmailTests extends BookingTestBase {
 	private static final String REFUNDED = "Your payment was refunded";
 	private static final String SCANNED = "Your ticket was scanned";
 
+	@Value("${app.frontend-url}") String frontendUrl;
 	@Autowired RecordingMailSender mail;
 	@Autowired HoldService holds;
 	@Autowired TicketTokens tokens;
@@ -54,7 +56,7 @@ class EmailTests extends BookingTestBase {
 		register("mail-test-1@test.local").andExpect(status().isConflict());
 
 		var welcome = mail.await("mail-test-1@test.local", "Welcome to CinemaKo", "");
-		assertThat(welcome.text()).contains("Your account is ready", "http://localhost:5173");
+		assertThat(welcome.text()).contains("Your account is ready", frontendUrl);
 		assertThat(welcome.html()).contains("Your account is ready", "color-scheme");
 		mail.assertCount(1, "mail-test-1@test.local", "", "");
 	}

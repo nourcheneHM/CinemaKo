@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.cinema.auth.AuthRateLimiter;
 import com.cinema.booking.BookingRepository.TakenSeat;
 import com.cinema.catalog.SeatRepository;
 import com.cinema.catalog.SeatType;
@@ -48,12 +49,15 @@ class SeatController {
 	private final BookingRepository bookings;
 	private final ShowtimeRepository showtimes;
 	private final SeatRepository seats;
+	private final AuthRateLimiter rateLimiter;
 
-	SeatController(HoldService holds, BookingRepository bookings, ShowtimeRepository showtimes, SeatRepository seats) {
+	SeatController(HoldService holds, BookingRepository bookings, ShowtimeRepository showtimes, SeatRepository seats,
+			AuthRateLimiter rateLimiter) {
 		this.holds = holds;
 		this.bookings = bookings;
 		this.showtimes = showtimes;
 		this.seats = seats;
+		this.rateLimiter = rateLimiter;
 	}
 
 	@GetMapping("/seats")
@@ -74,6 +78,7 @@ class SeatController {
 	@ResponseStatus(HttpStatus.CREATED)
 	HoldDto hold(@PathVariable Long showtimeId, @Valid @RequestBody HoldRequest request,
 			@AuthenticationPrincipal Jwt jwt) {
+		rateLimiter.check("hold", jwt.getSubject()); // each one sends an email and blocks seats
 		Booking booking = holds.hold(showtimeId, request.seatIds(), Long.valueOf(jwt.getSubject()));
 		return new HoldDto(booking.getId(), booking.getHoldExpiresAt(), booking.getTotal());
 	}

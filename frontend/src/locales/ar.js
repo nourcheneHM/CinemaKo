@@ -1,4 +1,4 @@
-{
+export default {
   "The server can’t be reached. Check your connection and try again.": "تعذّر الاتصال بالخادم. تحقق من اتصالك وحاول مرة أخرى.",
   "Log in to continue.": "سجّل الدخول للمتابعة.",
   "Some details aren’t valid. Check the form and try again.": "بعض البيانات غير صحيحة. راجع النموذج وحاول مرة أخرى.",

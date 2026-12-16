@@ -1,5 +1,7 @@
 package com.cinema.auth;
 
+import java.util.UUID;
+
 import com.cinema.mail.Mailer;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -112,9 +114,12 @@ public class User {
 		tokenVersion++;
 	}
 
-	/** Nothing personal stays, and nobody can log in: no password matches this hash. */
+	/**
+	 * Nothing personal stays, and nobody can log in: no password matches this hash. The address is random, because
+	 * addresses are unique and someone could register a predictable one first, which would block the deletion.
+	 */
 	void anonymise() {
-		email = "deleted-" + id + Mailer.NO_MAILBOX;
+		email = "deleted-" + UUID.randomUUID() + Mailer.NO_MAILBOX;
 		passwordHash = "deleted";
 		updateProfile(null, null);
 		setPreferences(Language.fr, Theme.system);

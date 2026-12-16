@@ -1,4 +1,4 @@
-{
+export default {
   "{{count}} points_one": "{{count}} point",
   "Seats held for {{count}} more minutes_one": "Seats held for {{count}} more minute",
   "{{count}} films_one": "{{count}} film",

@@ -4,9 +4,9 @@ import { initReactI18next } from 'react-i18next'
 // The English text is the key, so the code stays readable and English needs a file only for its plurals.
 // Plurals are separate keys: _one in French and English; _one, _two, _few and _many in Arabic. The rest is the plain key.
 const FILES = {
-  fr: () => import('./locales/fr.json', { with: { type: 'json' } }),
-  en: () => import('./locales/en.json', { with: { type: 'json' } }),
-  ar: () => import('./locales/ar.json', { with: { type: 'json' } }),
+  fr: () => import('./locales/fr.js'),
+  en: () => import('./locales/en.js'),
+  ar: () => import('./locales/ar.js'),
 }
 export const LANGUAGES = [['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']]
 

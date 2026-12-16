@@ -135,9 +135,7 @@ class AuthController {
 	}
 
 	private void limitRate(String action, HttpServletRequest http) {
-		if (!rateLimiter.tryAcquire(action, http.getRemoteAddr())) {
-			throw AuthRateLimiter.tooManyAttempts();
-		}
+		rateLimiter.check(action, http.getRemoteAddr());
 	}
 
 	private TokenResponse issueToken(User user) {

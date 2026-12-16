@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
-import ar from './locales/ar.json' with { type: 'json' }
-import en from './locales/en.json' with { type: 'json' }
-import fr from './locales/fr.json' with { type: 'json' }
+import ar from './locales/ar.js'
+import en from './locales/en.js'
+import fr from './locales/fr.js'
 
 const read = (folder, ending) => fs.readdirSync(folder, { recursive: true }).map(String)
   .filter((name) => name.endsWith(ending) && !name.includes('.test.')).map((name) => fs.readFileSync(`${folder}/${name}`, 'utf8'))

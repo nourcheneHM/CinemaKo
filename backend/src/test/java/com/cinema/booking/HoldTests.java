@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -164,6 +165,26 @@ class HoldTests extends BookingTestBase {
 		hold(alice, seats.get(10)).andExpect(status().isBadRequest());
 		hold(alice, seats.get(0), seats.get(11)).andExpect(status().isBadRequest());
 		hold(alice, seats.get(10), seats.get(11)).andExpect(status().isCreated());
+	}
+
+	/** Each of these sends an email or calls Stripe, and no account has to prove that its address is real. */
+	@Test
+	void holdsCheckoutsAndHallRequestsAreLimitedPerUser() throws Exception {
+		aliceHoldsTwoSeats();
+		assertLimited(() -> hold(alice, seats.get(0)));
+		assertLimited(() -> checkout(alice));
+		assertLimited(() -> mvc.perform(post("/api/hall-requests").with(user(alice)).contentType(MediaType.APPLICATION_JSON).content("""
+				{"hallId":0,"startsAt":"2035-01-01T10:00:00Z","endsAt":"2035-01-01T12:00:00Z","guestCount":5}""")));
+		hold(bob, seats.get(5)).andExpect(status().isCreated());
+	}
+
+	private static void assertLimited(Callable<ResultActions> request) throws Exception {
+		boolean limited = false;
+		// Up to 21 tries, because a new minute may start in between
+		for (int i = 0; i < 21 && !limited; i++) {
+			limited = request.call().andReturn().getResponse().getStatus() == 429;
+		}
+		assertThat(limited).isTrue();
 	}
 
 }

@@ -302,7 +302,9 @@ class AccountTests extends BookingTestBase {
 		deleteAccount(PASSWORD, "DELETE").andExpect(status().isNoContent());
 
 		var row = db.sql("SELECT * FROM users WHERE id = ?").param(alice).query().singleRow();
-		assertThat(row).containsEntry("email", "deleted-" + alice + "@deleted.invalid").containsEntry("name", null).containsEntry("phone", null);
+		// Random: anyone could register a predictable address first, and then this account could never be deleted
+		assertThat((String) row.get("email")).matches("deleted-[0-9a-f-]{36}@deleted\\.invalid");
+		assertThat(row).containsEntry("name", null).containsEntry("phone", null);
 		assertThat(bookingStatus(paid)).isEqualTo("PAID");
 		assertThat(seatStatus(0)).isEqualTo("BOOKED");
 		// The unpaid hold is gone and its seat is free
@@ -313,7 +315,7 @@ class AccountTests extends BookingTestBase {
 
 		call("GET", "/api/me", token, Map.of()).andExpect(status().isUnauthorized());
 		login(ALICE, PASSWORD).andExpect(status().isUnauthorized());
-		login("deleted-" + alice + "@deleted.invalid", "deleted").andExpect(status().isUnauthorized());
+		login((String) row.get("email"), "deleted").andExpect(status().isUnauthorized());
 	}
 
 	@Test
@@ -326,7 +328,8 @@ class AccountTests extends BookingTestBase {
 		webhook(COMPLETED).andExpect(status().isOk());
 		assertThat(bookingStatus(booking)).isEqualTo("REFUNDED");
 		verify(stripe).refund(booking, "pi_test");
-		mail.assertCount(0, "deleted-" + alice + "@deleted.invalid", "", "");
+		String address = db.sql("SELECT email FROM users WHERE id = ?").param(alice).query(String.class).single();
+		mail.assertCount(0, address, "", "");
 	}
 
 	private long insertRequest(String status) {

@@ -42,7 +42,7 @@ export default function DataTable({ list, columns, name, startSort, actions, emp
               return (
                 <th key={column.label} scope="col" aria-sort={sorted ? (sort.down ? 'descending' : 'ascending') : undefined}>
                   <button type="button" onClick={() => { setSort({ index, down: sorted && !sort.down }); setPage(0) }}>
-                    {column.label}<span aria-hidden="true">{sorted ? (sort.down ? '↓' : '↑') : ''}</span>
+                    {column.label}{sorted && <Icon name={sort.down ? 'arrowDown' : 'up'} />}
                   </button>
                 </th>
               )

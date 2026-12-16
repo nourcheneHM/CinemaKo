@@ -5,6 +5,7 @@ import { mark } from '../i18n.js'
 import { curve, facing, SEAT_SPACING, seatLabel, seatState, TYPE_NAMES } from '../seats.js'
 import { Backdrop } from './Artwork.jsx'
 import { Button } from './Button.jsx'
+import Icon from './Icon.jsx'
 import SeatIcon from './SeatIcon.jsx'
 
 const ROW_PITCH = 1.28 // in seat widths
@@ -82,8 +83,8 @@ export default function SeatMap({ seats, selectedIds, mineLabels, locked, onTogg
         </div>
       </div>
       <div className="zoom-buttons" role="group" aria-label={t('Zoom')}>
-        <Button className="round" aria-label={t('Zoom in')} disabled={zoom >= MAX_ZOOM} onClick={() => zoomBy(1.35)}>+</Button>
-        <Button className="round" aria-label={t('Zoom out')} disabled={zoom <= 1} onClick={() => zoomBy(1 / 1.35)}>−</Button>
+        <Button className="round" aria-label={t('Zoom in')} disabled={zoom >= MAX_ZOOM} onClick={() => zoomBy(1.35)}><Icon name="plus" /></Button>
+        <Button className="round" aria-label={t('Zoom out')} disabled={zoom <= 1} onClick={() => zoomBy(1 / 1.35)}><Icon name="minus" /></Button>
       </div>
     </div>
   )

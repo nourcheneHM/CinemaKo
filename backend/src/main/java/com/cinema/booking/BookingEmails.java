@@ -52,14 +52,19 @@ class BookingEmails {
 			case PAYMENT_FAILED -> email(formats, booking, seats, snacks, "failed", formats.time(booking.holdExpiresAt()), "/checkout/" + booking.id());
 			case REFUNDED -> email(formats, booking, seats, snacks, "refunded", "", "/movies/" + booking.movieId());
 			case TICKET_USED -> email(formats, booking, seats, snacks, "used", formats.dayAndTime(booking.ticketUsedAt()), null);
-			case PAID -> {
-				var confirmed = email(formats, booking, seats, snacks, "paid", "", "/me/tickets");
-				yield new Email(confirmed.to(), formats, confirmed.subject(), confirmed.heading(), confirmed.paragraphs(),
-						confirmed.details(), confirmed.link(), tokens.qrPng(booking.id()),
-						List.of(new Attachment(Invoice.number(booking) + ".pdf", "application/pdf", Invoice.pdf(booking, seats, snacks)),
-								new Attachment(CalendarFile.filename(booking), CalendarFile.TYPE, CalendarFile.of(booking, seats))));
-			}
+			case REMINDER_24H -> withTicket(email(formats, booking, seats, snacks, "reminder24", formats.dayAndTime(booking.startsAt()), "/me/tickets"),
+					booking, List.of());
+			case REMINDER_2H -> withTicket(email(formats, booking, seats, snacks, "reminder2", formats.time(booking.startsAt()), "/me/tickets"),
+					booking, List.of());
+			case PAID -> withTicket(email(formats, booking, seats, snacks, "paid", "", "/me/tickets"), booking,
+					List.of(new Attachment(Invoice.number(booking) + ".pdf", "application/pdf", Invoice.pdf(booking, seats, snacks)),
+							new Attachment(CalendarFile.filename(booking), CalendarFile.TYPE, CalendarFile.of(booking, seats))));
 		});
+	}
+
+	private Email withTicket(Email email, BookingRow booking, List<Attachment> attachments) {
+		return new Email(email.to(), email.formats(), email.subject(), email.heading(), email.paragraphs(), email.details(), email.link(),
+				tokens.qrPng(booking.id()), attachments);
 	}
 
 	/** texts is the first part of the keys, value what the heading and the text say. No path, no button. */

@@ -8,6 +8,7 @@ import { Button } from '../components/Button.jsx'
 import Countdown from '../components/Countdown.jsx'
 import Field from '../components/Field.jsx'
 import HeldBooking from '../components/HeldBooking.jsx'
+import Icon from '../components/Icon.jsx'
 import Status, { Empty, Skeleton } from '../components/Status.jsx'
 import Stepper from '../components/Stepper.jsx'
 import { price } from '../format.js'
@@ -89,9 +90,9 @@ function SnackStep({ held, secondsLeft }) {
                     </div>
                     <strong>{price(snack.price)}</strong>
                     <div className="quantity" role="group" aria-label={name}>
-                      <Button className="round" aria-label={t('One less: {{name}}', { name })} disabled={quantity === 0} onClick={() => change(changeQuantity(order, snack.id, -1))}>−</Button>
+                      <Button className="round" aria-label={t('One less: {{name}}', { name })} disabled={quantity === 0} onClick={() => change(changeQuantity(order, snack.id, -1))}><Icon name="minus" /></Button>
                       <output aria-label={t('How many: {{name}}', { name })}>{quantity}</output>
-                      <Button className="round" aria-label={t('One more: {{name}}', { name })} disabled={quantity === MAX_OF_EACH} onClick={() => change(changeQuantity(order, snack.id, 1))}>+</Button>
+                      <Button className="round" aria-label={t('One more: {{name}}', { name })} disabled={quantity === MAX_OF_EACH} onClick={() => change(changeQuantity(order, snack.id, 1))}><Icon name="plus" /></Button>
                     </div>
                   </li>
                 )

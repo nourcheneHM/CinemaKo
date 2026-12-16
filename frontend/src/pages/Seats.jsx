@@ -174,14 +174,14 @@ export default function Seats() {
           </form>
         )}
         {in3D ? (
-          <>
+          <div className="hall-area">
             <Suspense fallback={<div className="hall-3d skeleton" role="status">{t('Building the hall…')}</div>}>
               <Hall3D {...mapProps} viewSeat={viewSeat} onTooSlow={force3D ? undefined : leave3D} />
             </Suspense>
             {viewSeat && (
               <Button className="leave-seat" onClick={() => setViewSeatId(null)}>{t('Back to the whole hall')}</Button>
             )}
-          </>
+          </div>
         ) : (
           <>
             {tooSlow && (

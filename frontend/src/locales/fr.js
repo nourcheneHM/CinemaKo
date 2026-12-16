@@ -1,4 +1,4 @@
-{
+export default {
   "The server can’t be reached. Check your connection and try again.": "Le serveur est injoignable. Vérifiez votre connexion et réessayez.",
   "Log in to continue.": "Connectez-vous pour continuer.",
   "Some details aren’t valid. Check the form and try again.": "Certaines informations ne sont pas valides. Vérifiez le formulaire et réessayez.",

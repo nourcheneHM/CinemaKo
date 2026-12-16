@@ -9,6 +9,7 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -41,6 +42,7 @@ class AuthTests {
 
 	private int registrations;
 
+	@Value("${app.frontend-url}") String frontendUrl;
 	@Autowired MockMvc mvc;
 	@Autowired UserRepository users;
 	@Autowired PasswordEncoder passwordEncoder;
@@ -146,8 +148,8 @@ class AuthTests {
 
 	@Test
 	void corsAllowsOnlyTheFrontend() throws Exception {
-		mvc.perform(preflight("http://localhost:5173")).andExpect(status().isOk())
-			.andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+		mvc.perform(preflight(frontendUrl)).andExpect(status().isOk())
+			.andExpect(header().string("Access-Control-Allow-Origin", frontendUrl));
 		mvc.perform(preflight("http://evil.example")).andExpect(status().isForbidden());
 	}
 

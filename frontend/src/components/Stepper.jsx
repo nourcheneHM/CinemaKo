@@ -1,6 +1,7 @@
 import { t } from 'i18next'
 import { Link } from 'react-router'
 import { mark } from '../i18n.js'
+import Icon from './Icon.jsx'
 
 const STEPS = [mark('Showtime'), mark('Seats'), mark('Snacks'), mark('Payment'), mark('Ticket')]
 
@@ -11,7 +12,7 @@ export default function Stepper({ current, links = [] }) {
       <ol>
         {STEPS.map((name, i) => (
           <li key={name} className={i < current ? 'is-done' : ''} aria-current={i === current ? 'step' : undefined}>
-            <span className="step-dot" aria-hidden="true">{i < current ? '✓' : i + 1}</span>
+            <span className="step-dot" aria-hidden="true">{i < current ? <Icon name="check" /> : i + 1}</span>
             {i < current && links[i] ? <Link to={links[i]}>{t(name)}</Link> : <span>{t(name)}</span>}
             {i < current && <span className="sr-only"> {t('(done)')}</span>}
           </li>

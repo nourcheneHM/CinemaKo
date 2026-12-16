@@ -144,9 +144,7 @@ class AccountService {
 
 	/** Every check of one user's password shares one limit, so a stolen login can't be used to guess it. */
 	private User lockAndCheckPassword(Long userId, String password) {
-		if (!rateLimiter.tryAcquire("password", userId.toString())) {
-			throw AuthRateLimiter.tooManyAttempts();
-		}
+		rateLimiter.check("password", userId.toString());
 		var user = lock(userId);
 		if (!passwordEncoder.matches(password, user.getPasswordHash())) {
 			// Not 401: the login itself is fine

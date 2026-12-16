@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 import com.cinema.auth.AccountDeleted;
+import com.cinema.auth.AuthRateLimiter;
 import com.cinema.booking.CalendarFile;
 import com.cinema.catalog.HallRepository;
 import com.cinema.catalog.ShowtimeRepository;
@@ -53,18 +54,21 @@ class HallRequestController {
 	private final HallRepository halls;
 	private final ShowtimeRepository showtimes;
 	private final ApplicationEventPublisher events;
+	private final AuthRateLimiter rateLimiter;
 
 	HallRequestController(HallRequestRepository requests, HallRepository halls, ShowtimeRepository showtimes,
-			ApplicationEventPublisher events) {
+			ApplicationEventPublisher events, AuthRateLimiter rateLimiter) {
 		this.requests = requests;
 		this.halls = halls;
 		this.showtimes = showtimes;
 		this.events = events;
+		this.rateLimiter = rateLimiter;
 	}
 
 	@PostMapping("/hall-requests")
 	@ResponseStatus(HttpStatus.CREATED)
 	CreatedDto create(@Valid @RequestBody CreateRequest request, @AuthenticationPrincipal Jwt jwt) {
+		rateLimiter.check("hall-request", jwt.getSubject()); // each one sends an email
 		if (!request.endsAt().isAfter(request.startsAt())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The end must be after the start");
 		}
